@@ -1,6 +1,7 @@
 import express, { Application, Request, Response } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import { authRoutes } from "./modules/auth/auth.routes";
 const app: Application = express();
 app.use(
   cors({
@@ -17,5 +18,7 @@ app.use(cookieParser());
 app.get("/", (req: Request, res: Response) => {
   res.send("Work-Space is running smoothly");
 });
+
+app.use("/api/v1/auth", authRoutes);
 
 export default app;

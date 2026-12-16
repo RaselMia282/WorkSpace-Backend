@@ -1,7 +1,7 @@
 import path from "path";
 import ejs from "ejs";
 import { transporter } from "../lib/nodemailer";
-import { from } from "stream/iter";
+
 import config from "../config";
 export const sendVerificationEmail = async (
   email: string,
@@ -16,11 +16,10 @@ export const sendVerificationEmail = async (
     name,
     otp,
   });
-   await transporter.sendMail({
-    from:config.smtp_user,
-    to:email,
-    subject:"Verification Email",
+  await transporter.sendMail({
+    from: config.smtp_user,
+    to: email,
+    subject: "Verification Email",
     html,
-   })
-
+  });
 };

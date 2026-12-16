@@ -1,0 +1,9 @@
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AuthProvider {
+  CREDENTIAL
+  GOOGLE
+}
