@@ -1,11 +1,15 @@
-import { randomInt, createHmac } from "crypto";
+import { randomInt, createHmac, timingSafeEqual } from "crypto";
 import config from "../../config";
 import { prisma } from "../../lib/prisma";
-import { IPendingRegistration, IRegisterUser } from "./auth.interface";
+import {
+  IPendingRegistration,
+  IRegisterUser,
+  IVerifyEmail,
+} from "./auth.interface";
 import bcrypt from "bcryptjs";
 import { redisClient } from "../../lib/redis";
 import { sendVerificationEmail } from "../../utils/sendVerificationEmail";
-import { RedisClient } from "redis";
+
 const pendingRegisterUserIntoDB = async (payload: IRegisterUser) => {
   const { name, email, password, phone } = payload;
 
@@ -57,6 +61,53 @@ const pendingRegisterUserIntoDB = async (payload: IRegisterUser) => {
   };
 };
 
+const verifyEmailAndCreateUserIntoDB = async (payload: IVerifyEmail) => {
+  const { email, otp } = payload;
+  const normalizeEmail = email.trim().toLowerCase();
+  const redisKey = `workspace:pending-registration:${normalizeEmail}`;
+
+  const pendingData = await redisClient.get(redisKey);
+
+  if (!pendingData) {
+    throw new Error("Registration expired or not found");
+  }
+
+  const pendingRegistration: IPendingRegistration = JSON.parse(
+    pendingData as string,
+  );
+
+  const incomingOtpHash = createHmac("sha256", config.otp_secret)
+    .update(otp)
+    .digest("hex");
+
+  const isOtpValid =
+    incomingOtpHash.length === pendingRegistration.otpHash.length &&
+    timingSafeEqual(
+      Buffer.from(incomingOtpHash, "hex"),
+      Buffer.from(pendingRegistration.otpHash, "hex"),
+    );
+
+  if (!isOtpValid) {
+    throw new Error("Invalid OTP");
+  }
+
+  const result = await prisma.user.create({
+    data: {
+      name: pendingRegistration.name,
+      email: pendingRegistration.email,
+      phone: pendingRegistration.phone,
+      passwordHash: pendingRegistration.passwordHash,
+      emailVerifiedAt: new Date(),
+    },
+    omit: {
+      passwordHash: true,
+    },
+  });
+  await redisClient.del(redisKey);
+  return result;
+};
+
 export const authService = {
   pendingRegisterUserIntoDB,
+  verifyEmailAndCreateUserIntoDB,
 };
