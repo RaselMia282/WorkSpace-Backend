@@ -1,9 +1,18 @@
 import { NextFunction, Request, Response } from "express";
 import { catchAsync } from "../../utils/catchAsync";
-import { registerSchema, verifyEmailSchema } from "./auth.validation";
+import {
+  loginSchema,
+  registerSchema,
+  verifyEmailSchema,
+} from "./auth.validation";
 import { authService } from "./auth.service";
 import { sendResponse } from "../../utils/sendResponse";
 import httpStatus from "http-status";
+import {
+  ACCESS_COOKIE_MAX_AGE,
+  cookieOptions,
+  REFRESH_COOKIE_MAX_AGE,
+} from "../../utils/cookie";
 
 const pendingRegisterUser = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -44,7 +53,33 @@ const verifyEmailAndCreateUser = catchAsync(
   },
 );
 
+const loginUser = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const payload = loginSchema.safeParse(req.body);
+    if (!payload.success) {
+      throw new Error(payload.error.message);
+    }
+    const { accessToken, refreshToken, result } =
+      await authService.loginUserIntoDB(payload.data);
+    res.cookie("accessToken", accessToken, {
+      ...cookieOptions,
+      maxAge: ACCESS_COOKIE_MAX_AGE,
+    });
+    res.cookie("refreshToken", refreshToken, {
+      ...cookieOptions,
+      maxAge: REFRESH_COOKIE_MAX_AGE,
+    });
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Login successfull.Thank You",
+      data: result,
+    });
+  },
+);
+
 export const authController = {
   pendingRegisterUser,
   verifyEmailAndCreateUser,
+  loginUser,
 };
