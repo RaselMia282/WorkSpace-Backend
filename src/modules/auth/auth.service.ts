@@ -2,13 +2,18 @@ import { randomInt, createHmac, timingSafeEqual } from "crypto";
 import config from "../../config";
 import { prisma } from "../../lib/prisma";
 import {
+  Ilogin,
   IPendingRegistration,
   IRegisterUser,
   IVerifyEmail,
 } from "./auth.interface";
 import bcrypt from "bcryptjs";
 import { redisClient } from "../../lib/redis";
-import { sendVerificationEmail } from "../../utils/sendVerificationEmail";
+import {
+  sendVerificationEmail,
+  sendWelcomeEmail,
+} from "../../utils/sendVerificationEmail";
+import { jwtUtilis } from "../../utils/jwt";
 
 const pendingRegisterUserIntoDB = async (payload: IRegisterUser) => {
   const { name, email, password, phone } = payload;
@@ -107,7 +112,76 @@ const verifyEmailAndCreateUserIntoDB = async (payload: IVerifyEmail) => {
   return result;
 };
 
+const loginUserIntoDB = async (payload: Ilogin) => {
+  const { email, password } = payload;
+  const normalizeEmail = email.trim().toLowerCase();
+  const isUserExists = await prisma.user.findUnique({
+    where: { email: normalizeEmail },
+  });
+
+  if (!isUserExists) {
+    throw new Error("Invalid email");
+  }
+
+  if (isUserExists.status === "SUSPENDED") {
+    throw new Error("User is suspended.Please contact support ");
+  }
+  if (!isUserExists.emailVerifiedAt) {
+    throw new Error("Please verify your email");
+  }
+
+  const isPasswordMatched = await bcrypt.compare(
+    password,
+    isUserExists.passwordHash,
+  );
+  if (!isPasswordMatched) {
+    throw new Error("Invalid email or password");
+  }
+  // first time user login welcome message
+
+  const isFirstLogin = !isUserExists.lastLoginAt;
+  await prisma.user.update({
+    where: { id: isUserExists.id },
+    data: {
+      lastLoginAt: new Date(),
+    },
+  });
+  if (isFirstLogin) {
+    const userName = isUserExists.name || isUserExists.email.split("@")[0];
+
+    sendWelcomeEmail(isUserExists.email, userName).catch((err: unknown) => {
+      console.error("Failed to send welcome email:", err);
+    });
+  }
+  // create jwt
+  const jwtPayload = {
+    id: isUserExists.id,
+    email: isUserExists.email,
+  };
+  // create access token
+  const accessToken = jwtUtilis.createToken(
+    jwtPayload,
+    config.jwt_access_secret as string,
+    config.jwt_access_expire_in as string,
+  );
+  const refreshToken = jwtUtilis.createToken(
+    jwtPayload,
+    config.jwt_refresh_secret as string,
+    config.jwt_refresh_expire_in,
+  );
+  return {
+    accessToken,
+    refreshToken,
+    result: {
+      id: isUserExists.id,
+      email: isUserExists.email,
+      avatarURL: isUserExists.avatarUrl,
+    },
+  };
+};
+
 export const authService = {
   pendingRegisterUserIntoDB,
   verifyEmailAndCreateUserIntoDB,
+  loginUserIntoDB,
 };
