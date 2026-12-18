@@ -2,6 +2,7 @@ import { randomInt, createHmac, timingSafeEqual } from "crypto";
 import config from "../../config";
 import { prisma } from "../../lib/prisma";
 import {
+  IForgotPassword,
   Ilogin,
   IPendingRegistration,
   IRegisterUser,
@@ -10,6 +11,7 @@ import {
 import bcrypt from "bcryptjs";
 import { redisClient } from "../../lib/redis";
 import {
+  sendForgotPasswordEmail,
   sendVerificationEmail,
   sendWelcomeEmail,
 } from "../../utils/sendVerificationEmail";
@@ -180,8 +182,55 @@ const loginUserIntoDB = async (payload: Ilogin) => {
   };
 };
 
+const forgotPasswordIntoDB = async (payload: IForgotPassword) => {
+  const { email } = payload;
+  const normalizeEmail = email.trim().toLowerCase();
+  const isUserExists = await prisma.user.findUnique({
+    where: { email: normalizeEmail },
+    include: {
+      authAccounts: true,
+    },
+  });
+  if (!isUserExists) {
+    throw new Error("User does not exists");
+  }
+
+  if (!isUserExists.emailVerifiedAt) {
+    throw new Error("Please verify your email");
+  }
+  if (isUserExists.status === "SUSPENDED") {
+    throw new Error("User is suspend.Please contact support");
+  }
+  const isGoogleUser = isUserExists.authAccounts.some((account) => {
+    return account.provider === "GOOGLE";
+  });
+
+  if (isGoogleUser && !isUserExists.passwordHash) {
+    throw new Error("User has account with google");
+  }
+
+  const otp = randomInt(100000, 1000000).toString();
+  const redisKey = `workspace:forgot-password:${isUserExists.email}`;
+  await redisClient.set(redisKey, otp, {
+    expiration: {
+      type: "EX",
+      value: 5 * 60,
+    },
+  });
+  try {
+    await sendForgotPasswordEmail(isUserExists.email, isUserExists.name, otp);
+  } catch (error) {
+    await redisClient.del(redisKey);
+    console.log("Failed to send code");
+  }
+  return {
+    email: isUserExists.email,
+  };
+};
+
 export const authService = {
   pendingRegisterUserIntoDB,
   verifyEmailAndCreateUserIntoDB,
   loginUserIntoDB,
+  forgotPasswordIntoDB,
 };
