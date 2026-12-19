@@ -93,11 +93,4 @@ export const verifyEmailSchema = z.object({
     .regex(/^\d{6}$/, "OTP must be a valid 6-digit number"),
 });
 
-export const forgotSchema = z.object({
-  email: z
-    .string("Email is required")
-    .trim()
-    .toLowerCase()
-    .email("Please provide a valid email address")
-    .max(150, "Email cannot exceed 150 characters"),
-});
+

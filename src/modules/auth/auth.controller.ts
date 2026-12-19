@@ -4,6 +4,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
   verifyEmailSchema,
 } from "./auth.validation";
 import { authService } from "./auth.service";
@@ -98,9 +99,27 @@ const forgotPassword = catchAsync(
   },
 );
 
+const resetPassword = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const payload = resetPasswordSchema.safeParse(req.body);
+    if (!payload.success) {
+      throw new Error(payload.error.message);
+    }
+    const result = authService.resetPasswordIntoDB(payload.data);
+
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Password reset successful",
+      data: result,
+    });
+  },
+);
+
 export const authController = {
   pendingRegisterUser,
   verifyEmailAndCreateUser,
   loginUser,
   forgotPassword,
+  resetPassword,
 };

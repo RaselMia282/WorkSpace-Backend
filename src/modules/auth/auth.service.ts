@@ -6,12 +6,14 @@ import {
   Ilogin,
   IPendingRegistration,
   IRegisterUser,
+  IResetPassword,
   IVerifyEmail,
 } from "./auth.interface";
 import bcrypt from "bcryptjs";
 import { redisClient } from "../../lib/redis";
 import {
   sendForgotPasswordEmail,
+  sendResetPasswordSuccessEmail,
   sendVerificationEmail,
   sendWelcomeEmail,
 } from "../../utils/sendVerificationEmail";
@@ -228,9 +230,47 @@ const forgotPasswordIntoDB = async (payload: IForgotPassword) => {
   };
 };
 
+const resetPasswordIntoDB = async (payload: IResetPassword) => {
+  const { email, newPassword, otp } = payload;
+  const normalizeEmail = email.trim().toLowerCase();
+  const redisKey = `workspace:forgot-password:${normalizeEmail}`;
+  const savedOtp = await redisClient.get(redisKey);
+  if (!savedOtp) {
+    throw new Error("OTP has expired or is invalid");
+  }
+  if (savedOtp !== otp) {
+    throw new Error("Invalid otp");
+  }
+
+  const isUserExists = await prisma.user.findUnique({
+    where: { email: normalizeEmail },
+  });
+  if (!isUserExists) {
+    throw new Error("User not found");
+  }
+  const hashPassword = await bcrypt.hash(
+    newPassword,
+    Number(config.bcrypt_salt_rounds),
+  );
+
+  await prisma.user.update({
+    where: { email: normalizeEmail },
+    data: {
+      passwordHash: hashPassword,
+    },
+  });
+  try {
+    await sendResetPasswordSuccessEmail(isUserExists.name, isUserExists.email);
+  } catch (error) {
+    redisClient.del(redisKey);
+    console.log("Failed to send code");
+  }
+};
+
 export const authService = {
   pendingRegisterUserIntoDB,
   verifyEmailAndCreateUserIntoDB,
   loginUserIntoDB,
   forgotPasswordIntoDB,
+  resetPasswordIntoDB,
 };

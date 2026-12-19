@@ -63,3 +63,25 @@ export const sendForgotPasswordEmail = async (
     html,
   });
 };
+
+
+
+export const sendResetPasswordSuccessEmail = async (
+  email: string,
+  name: string,
+) => {
+  const templatePath = path.join(
+    process.cwd(),
+    "src/templates/reset-success-message.ejs",
+  );
+  const html = await ejs.renderFile(templatePath, {
+    name,
+  });
+
+  await transporter.sendMail({
+    from: config.smtp_user,
+    to: email,
+    subject: "Password Reset Successful - WorkSpace",
+    html,
+  });
+};
