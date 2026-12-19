@@ -7,5 +7,6 @@ router.post("/verify-email", authController.verifyEmailAndCreateUser);
 router.post("/login", authController.loginUser);
 router.post("/forgot-password", authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
+router.post("/logout", authController.logout);
 
 export const authRoutes = router;
