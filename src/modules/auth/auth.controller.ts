@@ -105,7 +105,7 @@ const resetPassword = catchAsync(
     if (!payload.success) {
       throw new Error(payload.error.message);
     }
-    const result = authService.resetPasswordIntoDB(payload.data);
+    const result = await authService.resetPasswordIntoDB(payload.data);
 
     sendResponse(res, {
       success: true,
@@ -130,6 +130,20 @@ const logout = catchAsync(
   },
 );
 
+const getMyProfile = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const userId = req.user?.id;
+    const result = await authService.getMyProfileIntoDB(userId as string);
+
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Profile retrieved successfully",
+      data: null,
+    });
+  },
+);
+
 export const authController = {
   pendingRegisterUser,
   verifyEmailAndCreateUser,
@@ -137,4 +151,5 @@ export const authController = {
   forgotPassword,
   resetPassword,
   logout,
+  getMyProfile,
 };

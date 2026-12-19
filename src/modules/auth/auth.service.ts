@@ -267,10 +267,33 @@ const resetPasswordIntoDB = async (payload: IResetPassword) => {
   }
 };
 
+const getMyProfileIntoDB = async (userId: string) => {
+  const result = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      avatarUrl: true,
+      status: true,
+      emailVerifiedAt: true,
+      email: true,
+      lastLoginAt: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+  if (!result) {
+    throw new Error("User not found");
+  }
+
+  return result;
+};
+
 export const authService = {
   pendingRegisterUserIntoDB,
   verifyEmailAndCreateUserIntoDB,
   loginUserIntoDB,
   forgotPasswordIntoDB,
   resetPasswordIntoDB,
+  getMyProfileIntoDB,
 };
