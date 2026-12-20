@@ -54,7 +54,11 @@ test("Organization API", async (t) => {
     return { id, email, token };
   }
   const owner = await user("owner");
+  const admin = await user("admin");
+  const member = await user("member");
   const outside = await user("outside");
+  const inactive = await user("inactive");
+  const removed = await user("removed");
 
   async function request(
     method: string,
@@ -79,22 +83,49 @@ test("Organization API", async (t) => {
   }
 
   await t.test("authentication, validation, and protected fields", async () => {
-    await request("POST", "", "", 401);
-    await request("POST", "", "invalid", 401);
+    await request("GET", "", "", 401);
+    await request("GET", "", "invalid", 401);
     await request("POST", "", owner.token, 400, { name: "  " });
     await request("POST", "", owner.token, 400, {
       name: "Example",
       createdById: outside.id,
     });
+    await request("GET", "?limit=0", owner.token, 400);
     await prisma.user.update({
       where: { id: outside.id },
       data: { status: "SUSPENDED" },
     });
-    await request("POST", "", outside.token, 403);
+    await request("GET", "", outside.token, 403);
     await prisma.user.update({
       where: { id: outside.id },
       data: { status: "ACTIVE" },
     });
+  });
+  await t.test("login cookie authenticates organization requests", async () => {
+    const response = await fetch(base + "/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: owner.email, password }),
+    });
+    assert.equal(response.status, 200);
+    const cookie = response.headers
+      .getSetCookie()
+      .find((value) => value.startsWith("accessToken="));
+    assert.ok(cookie);
+    const headers = { Cookie: cookie.split(";")[0] };
+    const list = await fetch(base + "/organizations", { headers });
+    assert.equal(list.status, 200);
+    assert.deepEqual((await list.json()).data, []);
+    const denied = await fetch(base + "/organizations", {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: JSON.stringify({ name: "Denied " + run }),
+    });
+    assert.equal(denied.status, 403);
   });
 
   const name = "ABC Software Ltd " + run;
@@ -126,6 +157,52 @@ test("Organization API", async (t) => {
           where: { organizationId: org.id },
         }),
         1,
+      );
+    },
+  );
+
+  await prisma.organizationMember.createMany({
+    data: [
+      { organizationId: org.id, userId: admin.id, role: "ADMIN" },
+      { organizationId: org.id, userId: member.id, role: "MEMBER" },
+      {
+        organizationId: org.id,
+        userId: inactive.id,
+        role: "MEMBER",
+        status: "SUSPENDED",
+      },
+      {
+        organizationId: org.id,
+        userId: removed.id,
+        role: "MEMBER",
+        status: "REMOVED",
+      },
+    ],
+  });
+  const { data: other } = await request("POST", "", outside.token, 201, {
+    name: "অফিস " + run,
+  });
+  await t.test(
+    "membership isolates organization access",
+    async () => {
+      for (const actor of [outside, inactive, removed]) {
+        const list = await request("GET", "", actor.token, 200);
+        assert.ok(!list.data.some((row: any) => row.id === org.id));
+      }
+      const list = await request("GET", "?page=1&limit=1", owner.token, 200);
+      assert.deepEqual(list.pagination, {
+        page: 1,
+        limit: 1,
+        total: 1,
+        totalPages: 1,
+      });
+      assert.deepEqual(
+        list.data.map((row: any) => row.id),
+        [org.id],
+      );
+      assert.deepEqual(
+        (await request("GET", "?page=2&limit=1", owner.token, 200)).data,
+        [],
       );
     },
   );

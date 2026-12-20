@@ -16,3 +16,8 @@ export const createOrganizationSchema = z.strictObject({
   description: z.string().trim().max(2000).nullish(),
   logoUrl: z.httpUrl().max(2048).nullish(),
 });
+
+export const organizationListSchema = z.strictObject({
+  page: z.coerce.number().int().positive().max(1000000).default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+});

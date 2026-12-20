@@ -4,7 +4,13 @@ import { prisma } from "../../lib/prisma";
 import { ApiError } from "../../utils/apiError";
 import type {
   ICreateOrganization,
+  IOrganizationList,
 } from "./organization.interface";
+
+const visibleTo = (userId: string): Prisma.OrganizationWhereInput => ({
+  deletedAt: null,
+  members: { some: { userId, status: "ACTIVE" } },
+});
 
 const slugFromName = (name: string) => {
   const slug = name
@@ -57,6 +63,30 @@ const createOrganizationIntoDB = async (
     .catch(handleWriteError);
 };
 
+const getMyOrganizationsFromDB = async (
+  userId: string,
+  { page, limit }: IOrganizationList,
+) => {
+  const where = visibleTo(userId);
+  const [data, total] = await prisma.$transaction(
+    [
+      prisma.organization.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      }),
+      prisma.organization.count({ where }),
+    ],
+    { isolationLevel: "RepeatableRead" },
+  );
+  return {
+    data,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+};
+
 export const organizationService = {
   createOrganizationIntoDB,
+  getMyOrganizationsFromDB,
 };

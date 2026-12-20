@@ -5,5 +5,6 @@ import { organizationController } from "./organization.controller";
 const router = Router();
 router.use(auth());
 router.post("/", organizationController.createOrganization);
+router.get("/", organizationController.getMyOrganizations);
 
 export const organizationRoutes = router;
