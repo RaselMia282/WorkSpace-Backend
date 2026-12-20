@@ -2,6 +2,9 @@ import express, { Application, Request, Response } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { authRoutes } from "./modules/auth/auth.routes";
+import { organizationRoutes } from "./modules/organization/organization.routes";
+import { apiErrorHandler } from "./utils/apiError";
+
 const app: Application = express();
 app.use(
   cors({
@@ -20,5 +23,7 @@ app.get("/", (req: Request, res: Response) => {
 });
 
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/organizations", organizationRoutes);
+app.use("/api/v1/organizations", apiErrorHandler);
 
 export default app;

@@ -1,0 +1,156 @@
+openapi: 3.1.0
+info:
+  title: WorkSpace Organization API
+  version: 1.0.0
+  description: |
+    Authenticate with a bearer access token or the accessToken cookie from POST /api/v1/auth/login.
+    Cross-site cookie writes are rejected. No project role is required.
+    Errors include VALIDATION_ERROR (400), UNAUTHORIZED (401), FORBIDDEN (403),
+    NOT_FOUND (404 for missing, deleted or inaccessible organizations),
+    SLUG_TAKEN or CONFLICT (409), PAYLOAD_TOO_LARGE (413) and INTERNAL_SERVER_ERROR (500).
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+  - accessCookie: []
+paths:
+  /organizations:
+    post:
+      summary: Create an organization and its active OWNER membership atomically
+      description: Any authenticated user. An omitted slug is generated from the name. Supply a unique slug if it is taken.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Fields'
+                - type: object
+                  required: [name]
+            example: { name: ABC Software Ltd, description: Software development company }
+      responses:
+        '201': { $ref: '#/components/responses/Organization' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      summary: List organizations where the current user has active membership
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Newest organizations first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    required: [data, pagination]
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/Organization' }
+                      pagination:
+                        type: object
+                        required: [page, limit, total, totalPages]
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+                          totalPages: { type: integer }
+        default: { $ref: '#/components/responses/Error' }
+  /organizations/{organizationId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      summary: Get an organization as an active member
+      responses:
+        '200': { $ref: '#/components/responses/Organization' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update an organization as OWNER or ADMIN
+      description: Supply at least one field. Renaming keeps the previous slug unless a new slug is supplied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Fields' }
+            example: { name: ABC Software, description: null }
+      responses:
+        '200': { $ref: '#/components/responses/Organization' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+    accessCookie: { type: apiKey, in: cookie, name: accessToken }
+  parameters:
+    OrganizationId:
+      in: path
+      required: true
+      name: organizationId
+      schema: { type: string, format: uuid }
+  schemas:
+    Fields:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        slug:
+          type: string
+          maxLength: 100
+          description: Unique, lowercased words of letters and digits separated by single hyphens.
+        description: { type: [string, 'null'], maxLength: 2000 }
+        logoUrl: { type: [string, 'null'], format: uri, pattern: '^https?://', maxLength: 2048 }
+    Organization:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        logoUrl: { type: [string, 'null'] }
+        createdById: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        deletedAt: { type: [string, 'null'], format: date-time }
+    Success:
+      type: object
+      required: [success, statusCode, message, data]
+      properties:
+        success: { const: true }
+        statusCode: { type: integer }
+        message: { type: string }
+  responses:
+    Organization:
+      description: Organization details
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Success'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Organization' }
+    Error:
+      description: Request failed
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, code, message, errors]
+            properties:
+              success: { const: false }
+              code: { type: string }
+              message: { type: string }
+              errors:
+                type: [array, 'null']
+                items:
+                  type: object
+                  properties:
+                    field: { type: string }
+                    message: { type: string }
