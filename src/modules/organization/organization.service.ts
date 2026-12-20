@@ -12,6 +12,8 @@ const visibleTo = (userId: string): Prisma.OrganizationWhereInput => ({
   members: { some: { userId, status: "ACTIVE" } },
 });
 
+const notFound = () => new ApiError(404, "NOT_FOUND", "Organization not found");
+
 const slugFromName = (name: string) => {
   const slug = name
     .normalize("NFC")
@@ -86,7 +88,19 @@ const getMyOrganizationsFromDB = async (
   };
 };
 
+const getOrganizationFromDB = async (
+  userId: string,
+  organizationId: string,
+) => {
+  const organization = await prisma.organization.findFirst({
+    where: { id: organizationId, ...visibleTo(userId) },
+  });
+  if (!organization) throw notFound();
+  return organization;
+};
+
 export const organizationService = {
   createOrganizationIntoDB,
   getMyOrganizationsFromDB,
+  getOrganizationFromDB,
 };

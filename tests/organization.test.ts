@@ -90,6 +90,7 @@ test("Organization API", async (t) => {
       name: "Example",
       createdById: outside.id,
     });
+    await request("GET", "/not-a-uuid", owner.token, 400);
     await request("GET", "?limit=0", owner.token, 400);
     await prisma.user.update({
       where: { id: outside.id },
@@ -186,9 +187,14 @@ test("Organization API", async (t) => {
     "membership isolates organization access",
     async () => {
       for (const actor of [outside, inactive, removed]) {
+        await request("GET", path, actor.token, 404);
         const list = await request("GET", "", actor.token, 200);
         assert.ok(!list.data.some((row: any) => row.id === org.id));
       }
+      assert.equal(
+        (await request("GET", path, member.token, 200)).data.id,
+        org.id,
+      );
       const list = await request("GET", "?page=1&limit=1", owner.token, 200);
       assert.deepEqual(list.pagination, {
         page: 1,

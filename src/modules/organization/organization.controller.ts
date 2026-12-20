@@ -5,6 +5,7 @@ import { organizationService } from "./organization.service";
 import {
   createOrganizationSchema,
   organizationListSchema,
+  organizationParamsSchema,
 } from "./organization.validation";
 
 const createOrganization: RequestHandler = async (req, res) => {
@@ -34,7 +35,22 @@ const getMyOrganizations: RequestHandler = async (req, res) => {
   });
 };
 
+const getOrganization: RequestHandler = async (req, res) => {
+  const { organizationId } = organizationParamsSchema.parse(req.params);
+  const result = await organizationService.getOrganizationFromDB(
+    req.user.id,
+    organizationId,
+  );
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Organization retrieved successfully",
+    data: result,
+  });
+};
+
 export const organizationController = {
   createOrganization,
   getMyOrganizations,
+  getOrganization,
 };

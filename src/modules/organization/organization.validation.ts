@@ -1,5 +1,9 @@
 import z from "zod";
 
+export const organizationParamsSchema = z.strictObject({
+  organizationId: z.uuid(),
+});
+
 export const createOrganizationSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   slug: z

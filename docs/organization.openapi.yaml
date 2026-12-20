@@ -63,6 +63,14 @@ paths:
                           total: { type: integer }
                           totalPages: { type: integer }
         default: { $ref: '#/components/responses/Error' }
+  /organizations/{organizationId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      summary: Get an organization as an active member
+      responses:
+        '200': { $ref: '#/components/responses/Organization' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
