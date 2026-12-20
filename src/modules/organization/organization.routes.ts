@@ -1,0 +1,9 @@
+import { Router } from "express";
+import { auth } from "../auth/auth.middlewate";
+import { organizationController } from "./organization.controller";
+
+const router = Router();
+router.use(auth());
+router.post("/", organizationController.createOrganization);
+
+export const organizationRoutes = router;

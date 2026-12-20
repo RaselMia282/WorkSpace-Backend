@@ -1,0 +1,62 @@
+import { randomUUID } from "node:crypto";
+import { Prisma } from "../../generated/prisma/client";
+import { prisma } from "../../lib/prisma";
+import { ApiError } from "../../utils/apiError";
+import type {
+  ICreateOrganization,
+} from "./organization.interface";
+
+const slugFromName = (name: string) => {
+  const slug = name
+    .normalize("NFC")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)
+    ?.join("-");
+  return slug || `org-${randomUUID()}`;
+};
+
+const handleWriteError = (error: unknown): never => {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") {
+      throw new ApiError(
+        409,
+        "SLUG_TAKEN",
+        "Organization slug is already in use",
+      );
+    }
+    if (error.code === "P2034" || error.code === "P2025") {
+      throw new ApiError(409, "CONFLICT", "Organization changed, please retry");
+    }
+  }
+  throw error;
+};
+
+const createOrganizationIntoDB = async (
+  userId: string,
+  payload: ICreateOrganization,
+) => {
+  // Prisma runs the organization and its nested owner insert in one transaction.
+  return prisma.organization
+    .create({
+      data: {
+        name: payload.name,
+        slug: payload.slug ?? slugFromName(payload.name),
+        description: payload.description,
+        logoUrl: payload.logoUrl,
+        createdById: userId,
+        members: {
+          create: {
+            userId,
+            role: "OWNER",
+            status: "ACTIVE",
+            joinedAt: new Date(),
+          },
+        },
+      },
+    })
+    .catch(handleWriteError);
+};
+
+export const organizationService = {
+  createOrganizationIntoDB,
+};

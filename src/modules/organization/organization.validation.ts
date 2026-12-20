@@ -1,0 +1,18 @@
+import z from "zod";
+
+export const createOrganizationSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  slug: z
+    .string()
+    .trim()
+    .normalize("NFC")
+    .toLowerCase()
+    .max(100)
+    .regex(
+      /^[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:-[\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*$/u,
+      "Invalid slug",
+    )
+    .optional(),
+  description: z.string().trim().max(2000).nullish(),
+  logoUrl: z.httpUrl().max(2048).nullish(),
+});
