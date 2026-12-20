@@ -66,9 +66,24 @@ const updateOrganization: RequestHandler = async (req, res) => {
   });
 };
 
+const deleteOrganization: RequestHandler = async (req, res) => {
+  const { organizationId } = organizationParamsSchema.parse(req.params);
+  const result = await organizationService.deleteOrganizationFromDB(
+    req.user.id,
+    organizationId,
+  );
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Organization deletion requested",
+    data: result,
+  });
+};
+
 export const organizationController = {
   createOrganization,
   getMyOrganizations,
   getOrganization,
   updateOrganization,
+  deleteOrganization,
 };

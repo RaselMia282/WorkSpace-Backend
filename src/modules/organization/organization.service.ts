@@ -149,9 +149,19 @@ const updateOrganizationIntoDB = (
     }),
   );
 
+const deleteOrganizationFromDB = (userId: string, organizationId: string) =>
+  withOrganizationAccess(userId, organizationId, ["OWNER"], (tx) =>
+    tx.organization.update({
+      where: { id: organizationId },
+      data: { deletedAt: new Date() },
+      select: { id: true, deletedAt: true },
+    }),
+  );
+
 export const organizationService = {
   createOrganizationIntoDB,
   getMyOrganizationsFromDB,
   getOrganizationFromDB,
   updateOrganizationIntoDB,
+  deleteOrganizationFromDB,
 };

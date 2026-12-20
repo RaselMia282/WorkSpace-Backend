@@ -184,11 +184,12 @@ test("Organization API", async (t) => {
     name: "অফিস " + run,
   });
   await t.test(
-    "membership isolates organization access",
+    "membership isolates reads, updates, deletes and lists",
     async () => {
       for (const actor of [outside, inactive, removed]) {
         await request("GET", path, actor.token, 404);
         await request("PATCH", path, actor.token, 404, { name: "Change" });
+        await request("DELETE", path, actor.token, 404);
         const list = await request("GET", "", actor.token, 200);
         assert.ok(!list.data.some((row: any) => row.id === org.id));
       }
@@ -215,7 +216,7 @@ test("Organization API", async (t) => {
   );
 
   await t.test(
-    "owner/admin updates and validation",
+    "owner/admin updates, validation and owner-only deletion",
     async () => {
       await request("PATCH", path, member.token, 403, { name: "Change" });
       await request("PATCH", path, admin.token, 400, { role: "OWNER" });
@@ -228,6 +229,7 @@ test("Organization API", async (t) => {
       assert.equal(data.name, "Updated");
       assert.equal(data.description, null);
       assert.equal(data.slug, org.slug);
+      await request("DELETE", path, admin.token, 403);
     },
   );
 });

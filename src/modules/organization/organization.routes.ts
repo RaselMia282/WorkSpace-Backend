@@ -8,5 +8,6 @@ router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get("/:organizationId", organizationController.getOrganization);
 router.patch("/:organizationId", organizationController.updateOrganization);
+router.delete("/:organizationId", organizationController.deleteOrganization);
 
 export const organizationRoutes = router;
