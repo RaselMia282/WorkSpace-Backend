@@ -5,6 +5,7 @@ import { ApiError } from "../../utils/apiError";
 import type {
   ICreateOrganization,
   IOrganizationList,
+  ITransferOwner,
   IUpdateOrganization,
 } from "./organization.interface";
 
@@ -158,10 +159,44 @@ const deleteOrganizationFromDB = (userId: string, organizationId: string) =>
     }),
   );
 
+const transferOwnershipIntoDB = (
+  userId: string,
+  organizationId: string,
+  { newOwnerId }: ITransferOwner,
+) =>
+  withOrganizationAccess(userId, organizationId, ["OWNER"], async (tx) => {
+    const target = await tx.organizationMember.findUnique({
+      where: {
+        organizationId_userId: { organizationId, userId: newOwnerId },
+        status: "ACTIVE",
+        user: { status: "ACTIVE", deletedAt: null },
+      },
+      select: { id: true, role: true },
+    });
+    if (!target || target.role === "OWNER") {
+      throw new ApiError(
+        400,
+        "INVALID_NEW_OWNER",
+        "Choose another active member of this organization",
+      );
+    }
+
+    await tx.organizationMember.update({
+      where: { id: target.id, organizationId },
+      data: { role: "OWNER" },
+    });
+    await tx.organizationMember.update({
+      where: { organizationId_userId: { organizationId, userId } },
+      data: { role: "ADMIN" },
+    });
+    return { organizationId, newOwnerId };
+  });
+
 export const organizationService = {
   createOrganizationIntoDB,
   getMyOrganizationsFromDB,
   getOrganizationFromDB,
   updateOrganizationIntoDB,
   deleteOrganizationFromDB,
+  transferOwnershipIntoDB,
 };

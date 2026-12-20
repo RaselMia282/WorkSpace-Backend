@@ -25,6 +25,10 @@ export const updateOrganizationSchema = createOrganizationSchema
   .partial()
   .refine((body) => Object.keys(body).length > 0, "Provide at least one field");
 
+export const transferOwnerSchema = z.strictObject({
+  newOwnerId: z.uuid(),
+});
+
 export const organizationListSchema = z.strictObject({
   page: z.coerce.number().int().positive().max(1000000).default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
