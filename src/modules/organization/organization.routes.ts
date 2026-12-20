@@ -7,5 +7,6 @@ router.use(auth());
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get("/:organizationId", organizationController.getOrganization);
+router.patch("/:organizationId", organizationController.updateOrganization);
 
 export const organizationRoutes = router;

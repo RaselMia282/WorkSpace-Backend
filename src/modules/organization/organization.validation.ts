@@ -21,6 +21,10 @@ export const createOrganizationSchema = z.strictObject({
   logoUrl: z.httpUrl().max(2048).nullish(),
 });
 
+export const updateOrganizationSchema = createOrganizationSchema
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, "Provide at least one field");
+
 export const organizationListSchema = z.strictObject({
   page: z.coerce.number().int().positive().max(1000000).default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),

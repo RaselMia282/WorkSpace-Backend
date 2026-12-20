@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, OrganizationRole } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import { ApiError } from "../../utils/apiError";
 import type {
   ICreateOrganization,
   IOrganizationList,
+  IUpdateOrganization,
 } from "./organization.interface";
 
 const visibleTo = (userId: string): Prisma.OrganizationWhereInput => ({
@@ -99,8 +100,58 @@ const getOrganizationFromDB = async (
   return organization;
 };
 
+// Keep the caller's role check and every dependent write in the same transaction.
+const withOrganizationAccess = <T>(
+  userId: string,
+  organizationId: string,
+  roles: OrganizationRole[],
+  write: (tx: Prisma.TransactionClient) => Promise<T>,
+) =>
+  prisma
+    .$transaction(
+      async (tx) => {
+        const membership = await tx.organizationMember.findUnique({
+          where: {
+            organizationId_userId: { organizationId, userId },
+            status: "ACTIVE",
+            organization: { deletedAt: null },
+          },
+          select: { role: true },
+        });
+        if (!membership) throw notFound();
+        if (!roles.includes(membership.role)) {
+          throw new ApiError(
+            403,
+            "FORBIDDEN",
+            "Insufficient organization permissions",
+          );
+        }
+        return write(tx);
+      },
+      { isolationLevel: "Serializable" },
+    )
+    .catch(handleWriteError);
+
+const updateOrganizationIntoDB = (
+  userId: string,
+  organizationId: string,
+  payload: IUpdateOrganization,
+) =>
+  withOrganizationAccess(userId, organizationId, ["OWNER", "ADMIN"], (tx) =>
+    tx.organization.update({
+      where: { id: organizationId },
+      data: {
+        name: payload.name,
+        slug: payload.slug,
+        description: payload.description,
+        logoUrl: payload.logoUrl,
+      },
+    }),
+  );
+
 export const organizationService = {
   createOrganizationIntoDB,
   getMyOrganizationsFromDB,
   getOrganizationFromDB,
+  updateOrganizationIntoDB,
 };

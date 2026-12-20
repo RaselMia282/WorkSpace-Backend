@@ -71,6 +71,18 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Organization' }
         default: { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update an organization as OWNER or ADMIN
+      description: Supply at least one field. Renaming keeps the previous slug unless a new slug is supplied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Fields' }
+            example: { name: ABC Software, description: null }
+      responses:
+        '200': { $ref: '#/components/responses/Organization' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }

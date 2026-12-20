@@ -188,6 +188,7 @@ test("Organization API", async (t) => {
     async () => {
       for (const actor of [outside, inactive, removed]) {
         await request("GET", path, actor.token, 404);
+        await request("PATCH", path, actor.token, 404, { name: "Change" });
         const list = await request("GET", "", actor.token, 200);
         assert.ok(!list.data.some((row: any) => row.id === org.id));
       }
@@ -210,6 +211,23 @@ test("Organization API", async (t) => {
         (await request("GET", "?page=2&limit=1", owner.token, 200)).data,
         [],
       );
+    },
+  );
+
+  await t.test(
+    "owner/admin updates and validation",
+    async () => {
+      await request("PATCH", path, member.token, 403, { name: "Change" });
+      await request("PATCH", path, admin.token, 400, { role: "OWNER" });
+      await request("PATCH", path, admin.token, 400, {});
+      await request("PATCH", path, owner.token, 409, { slug: other.slug });
+      await request("PATCH", path, owner.token, 200, { description: null });
+      const { data } = await request("PATCH", path, admin.token, 200, {
+        name: "Updated",
+      });
+      assert.equal(data.name, "Updated");
+      assert.equal(data.description, null);
+      assert.equal(data.slug, org.slug);
     },
   );
 });

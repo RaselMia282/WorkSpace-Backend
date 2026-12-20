@@ -6,6 +6,7 @@ import {
   createOrganizationSchema,
   organizationListSchema,
   organizationParamsSchema,
+  updateOrganizationSchema,
 } from "./organization.validation";
 
 const createOrganization: RequestHandler = async (req, res) => {
@@ -49,8 +50,25 @@ const getOrganization: RequestHandler = async (req, res) => {
   });
 };
 
+const updateOrganization: RequestHandler = async (req, res) => {
+  const { organizationId } = organizationParamsSchema.parse(req.params);
+  const payload = updateOrganizationSchema.parse(req.body);
+  const result = await organizationService.updateOrganizationIntoDB(
+    req.user.id,
+    organizationId,
+    payload,
+  );
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Organization updated successfully",
+    data: result,
+  });
+};
+
 export const organizationController = {
   createOrganization,
   getMyOrganizations,
   getOrganization,
+  updateOrganization,
 };
