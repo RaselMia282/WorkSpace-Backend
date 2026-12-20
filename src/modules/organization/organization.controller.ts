@@ -6,6 +6,7 @@ import {
   createOrganizationSchema,
   organizationListSchema,
   organizationParamsSchema,
+  transferOwnerSchema,
   updateOrganizationSchema,
 } from "./organization.validation";
 
@@ -66,9 +67,41 @@ const updateOrganization: RequestHandler = async (req, res) => {
   });
 };
 
+const deleteOrganization: RequestHandler = async (req, res) => {
+  const { organizationId } = organizationParamsSchema.parse(req.params);
+  const result = await organizationService.deleteOrganizationFromDB(
+    req.user.id,
+    organizationId,
+  );
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Organization deletion requested",
+    data: result,
+  });
+};
+
+const transferOwnership: RequestHandler = async (req, res) => {
+  const { organizationId } = organizationParamsSchema.parse(req.params);
+  const payload = transferOwnerSchema.parse(req.body);
+  const result = await organizationService.transferOwnershipIntoDB(
+    req.user.id,
+    organizationId,
+    payload,
+  );
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Ownership transferred successfully",
+    data: result,
+  });
+};
+
 export const organizationController = {
   createOrganization,
   getMyOrganizations,
   getOrganization,
   updateOrganization,
+  deleteOrganization,
+  transferOwnership,
 };

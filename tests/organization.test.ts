@@ -135,6 +135,7 @@ test("Organization API", async (t) => {
     description: "Test",
   });
   const path = "/" + org.id;
+  const transfer = path + "/transfer-owner";
   const membership = (userId: string) =>
     prisma.organizationMember.findUniqueOrThrow({
       where: { organizationId_userId: { organizationId: org.id, userId } },
@@ -184,11 +185,12 @@ test("Organization API", async (t) => {
     name: "অফিস " + run,
   });
   await t.test(
-    "membership isolates organization access",
+    "membership isolates reads, updates, deletes and lists",
     async () => {
       for (const actor of [outside, inactive, removed]) {
         await request("GET", path, actor.token, 404);
         await request("PATCH", path, actor.token, 404, { name: "Change" });
+        await request("DELETE", path, actor.token, 404);
         const list = await request("GET", "", actor.token, 200);
         assert.ok(!list.data.some((row: any) => row.id === org.id));
       }
@@ -215,7 +217,7 @@ test("Organization API", async (t) => {
   );
 
   await t.test(
-    "owner/admin updates and validation",
+    "owner/admin updates, validation and owner-only deletion",
     async () => {
       await request("PATCH", path, member.token, 403, { name: "Change" });
       await request("PATCH", path, admin.token, 400, { role: "OWNER" });
@@ -228,6 +230,66 @@ test("Organization API", async (t) => {
       assert.equal(data.name, "Updated");
       assert.equal(data.description, null);
       assert.equal(data.slug, org.slug);
+      await request("DELETE", path, admin.token, 403);
+    },
+  );
+
+  await t.test(
+    "transfer requires another eligible member and the current owner",
+    async () => {
+      await request("POST", transfer, admin.token, 403, {
+        newOwnerId: admin.id,
+      });
+      await request("POST", transfer, owner.token, 400, { newOwnerId: "bad" });
+      for (const target of [owner, outside, inactive, removed]) {
+        await request("POST", transfer, owner.token, 400, {
+          newOwnerId: target.id,
+        });
+      }
+      assert.equal((await membership(owner.id)).role, "OWNER");
+    },
+  );
+
+  await t.test(
+    "concurrent transfers leave one owner and revoke the previous owner's rights",
+    async () => {
+      const responses = await Promise.all(
+        [member, admin].map((target) =>
+          fetch(base + "/organizations" + transfer, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + owner.token,
+            },
+            body: JSON.stringify({ newOwnerId: target.id }),
+          }),
+        ),
+      );
+      const statuses = responses.map((r) => r.status).sort();
+      assert.equal(statuses[0], 200);
+      assert.ok([403, 409].includes(statuses[1]), statuses.join(","));
+      const current = [member, admin][responses.findIndex((r) => r.ok)];
+      assert.equal((await membership(current.id)).role, "OWNER");
+      assert.equal((await membership(owner.id)).role, "ADMIN");
+      assert.equal(
+        await prisma.organizationMember.count({
+          where: { organizationId: org.id, role: "OWNER" },
+        }),
+        1,
+      );
+      await request("DELETE", path, owner.token, 403);
+      await request("DELETE", path, current.token, 200);
+      await request("GET", path, current.token, 404);
+      await request("PATCH", path, current.token, 404, { name: "Change" });
+      assert.equal(
+        (await request("GET", "", current.token, 200)).pagination.total,
+        0,
+      );
+      const deleted = await prisma.organization.findUniqueOrThrow({
+        where: { id: org.id },
+      });
+      assert.ok(deleted.deletedAt);
+      assert.equal(deleted.createdById, owner.id);
     },
   );
 });

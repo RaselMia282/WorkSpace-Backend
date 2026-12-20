@@ -83,6 +83,62 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Organization' }
         default: { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Request deletion as OWNER
+      description: Immediately hides the organization from reads and writes. Retains memberships and reserves the slug.
+      responses:
+        '200':
+          description: Soft deletion recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [id, deletedAt]
+                        properties:
+                          id: { type: string, format: uuid }
+                          deletedAt: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Error' }
+  /organizations/{organizationId}/transfer-owner:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    post:
+      summary: Transfer ownership as OWNER
+      description: |
+        Supply the user UUID of another active member of this organization.
+        An ineligible target returns INVALID_NEW_OWNER (400). The previous owner
+        becomes ADMIN. The original createdById is preserved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [newOwnerId]
+              properties:
+                newOwnerId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Both role changes committed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [organizationId, newOwnerId]
+                        properties:
+                          organizationId: { type: string, format: uuid }
+                          newOwnerId: { type: string, format: uuid }
+        default: { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
