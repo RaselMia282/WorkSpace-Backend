@@ -20,4 +20,10 @@ router.get(
   workspaceController.getAllWorkspace,
 );
 
+router.patch(
+  "/:organizationId/workspaces/:workspaceId",
+  auth(),
+  workspaceController.updateWorkspace,
+);
+
 export const workspaceRoutes = router;

@@ -1,9 +1,10 @@
 import { NextFunction, Request, Response } from "express";
 import { catchAsync } from "../../utils/catchAsync";
-import { createWorkspaceSchema } from "./workspace.validation";
+import { updateWorkspaceSchema } from "./workspace.validation";
 import { workspaceService } from "./workspace.service";
 import { sendResponse } from "../../utils/sendResponse";
 import httpStatus from "http-status";
+import { error } from "node:console";
 
 const createWorkspace = catchAsync(async (req: Request, res: Response) => {
   const { organizationId } = req.params;
@@ -56,8 +57,40 @@ const getAllWorkspace = catchAsync(
   },
 );
 
+const updateWorkspace = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { organizationId, workspaceId } = req.params;
+
+    const payload = updateWorkspaceSchema.safeParse({
+      params: req.params,
+      body: req.body ?? {},
+    });
+
+    if (!payload.success) {
+      throw new Error(
+        payload.error.issues[0]?.message || "Invalid input data",
+      );
+    }
+
+    const result = await workspaceService.updateWorkspaceIntoDB(
+      organizationId as string,
+      workspaceId as string,
+      payload.data.body,
+    );
+
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Workspace updated successfully",
+      data: result,
+    });
+  },
+);
+
+
 export const workspaceController = {
   createWorkspace,
   getSingleWorkspaceById,
   getAllWorkspace,
+  updateWorkspace,
 };
