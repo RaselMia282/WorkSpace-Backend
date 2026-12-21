@@ -12,6 +12,7 @@ model User {
   deletedAt       DateTime?
   lastLoginAt     DateTime?
   authAccounts    AuthAccount[]
+  workspaces      Workspace[]
 
   @@map("users")
 }

@@ -1,0 +1,18 @@
+model Workspace {
+    id             String    @id @default(uuid()) @db.Uuid
+    organizationId String    @db.Uuid
+    name           String
+    slug           String
+    description    String?
+    createdById    String    @db.Uuid
+    createdAt      DateTime  @default(now())
+    updatedAt      DateTime  @updatedAt
+    archivedAt     DateTime?
+
+    //   organization Organization @relation(fields: [organizationId], references: [id])
+    createdBy User @relation(fields: [createdById], references: [id])
+    //   projects     Project[]
+
+    @@unique([organizationId, slug])
+    @@unique([id, organizationId])
+}
