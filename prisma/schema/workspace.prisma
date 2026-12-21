@@ -9,8 +9,8 @@ model Workspace {
     updatedAt      DateTime  @updatedAt
     archivedAt     DateTime?
 
-    //   organization Organization @relation(fields: [organizationId], references: [id])
-    createdBy User @relation(fields: [createdById], references: [id])
+    organization Organization @relation(fields: [organizationId], references: [id])
+    createdBy    User         @relation(fields: [createdById], references: [id])
     //   projects     Project[]
 
     @@unique([organizationId, slug])
