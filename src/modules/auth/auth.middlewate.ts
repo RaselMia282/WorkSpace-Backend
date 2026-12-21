@@ -4,7 +4,8 @@ import { JwtPayload } from "jsonwebtoken";
 
 import config from "../../config";
 import { prisma } from "../../lib/prisma";
-import { catchAsync } from "../../utils/catchAsync";
+import { ApiError } from "../../utils/apiError";
+import type { RequestHandler } from "express";
 import { jwtUtilis } from "../../utils/jwt";
 
 declare global {
