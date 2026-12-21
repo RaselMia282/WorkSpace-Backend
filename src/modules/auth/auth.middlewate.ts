@@ -1,7 +1,6 @@
-import { Request, Response, NextFunction } from "express";
 
+import { Request, Response, NextFunction } from "express";
 import { JwtPayload } from "jsonwebtoken";
-import { Role } from "../../generated/prisma/enums";
 
 import config from "../../config";
 import { prisma } from "../../lib/prisma";
@@ -12,65 +11,58 @@ declare global {
   namespace Express {
     interface Request {
       user?: {
-        email: string;
         id: string;
-        role: Role;
+        email: string;
       };
     }
   }
 }
 
-export const auth = (...requiredRoles: Role[]) => {
-  return catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    console.log("🔥 AUTH MIDDLEWARE HIT");
+export const auth = () => {
+  return catchAsync(
+    async (req: Request, res: Response, next: NextFunction) => {
+      const token = req.cookies?.accessToken
+        ? req.cookies.accessToken
+        : req.headers.authorization?.startsWith("Bearer ")
+          ? req.headers.authorization.split(" ")[1]
+          : req.headers.authorization;
 
-    const token = req.cookies?.accessToken
-      ? req.cookies.accessToken
-      : req.headers.authorization?.startsWith("Bearer")
-        ? req.headers.authorization.split(" ")[1]
-        : req.headers.authorization;
+      if (!token) {
+        throw new Error(
+          "You are not logged in. Please log in to access this resource.",
+        );
+      }
 
-    if (!token) {
-      throw new Error(
-        "You are not logged in.Please log in to access this resource",
-      );
-    }
+      const verifyToken = jwtUtilis.verifyToken(
+        token,
+        config.jwt_access_secret as string,
+      ) as JwtPayload;
 
-    const verifyToken = jwtUtilis.verifyToken(
-      token,
-      config.jwt_access_secret as string,
-    ) as JwtPayload;
-    console.log(verifyToken, "token-verified");
+      if (!verifyToken?.id || !verifyToken?.email) {
+        throw new Error("Invalid token");
+      }
 
-    if (!verifyToken) {
-      throw new Error("Invalid token");
-    }
+      const { id, email } = verifyToken;
 
-    const { id, email, role } = verifyToken;
-    console.log("Token payload role:", role);
-    console.log("Required roles for this route:", requiredRoles);
-    console.log("Is role matched?:", requiredRoles.includes(role));
+      const user = await prisma.user.findFirst({
+        where: {
+          id,
+          email,
+          status: "ACTIVE",
+          deletedAt: null,
+        },
+      });
 
-    if (requiredRoles.length > 0 && !requiredRoles.includes(role)) {
-      throw new Error(
-        "You are forbidden.You are not eligible to access this routes",
-      );
-    }
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
+      if (!user) {
+        throw new Error("User not found or account is not active");
+      }
 
-    if (!user) {
-      throw new Error("User not found");
-    }
+      req.user = {
+        id: user.id,
+        email: user.email,
+      };
 
-    req.user = {
-      id,
-
-      role,
-      email,
-    };
-
-    next();
-  });
+      next();
+    },
+  );
 };

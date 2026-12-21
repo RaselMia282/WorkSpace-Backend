@@ -2,6 +2,7 @@ import express, { Application, Request, Response } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { authRoutes } from "./modules/auth/auth.routes";
+import { workspaceRoutes } from "./modules/workspace/workspace.routes";
 const app: Application = express();
 app.use(
   cors({
@@ -20,5 +21,6 @@ app.get("/", (req: Request, res: Response) => {
 });
 
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/organizations", workspaceRoutes);
 
 export default app;
