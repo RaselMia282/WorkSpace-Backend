@@ -8,4 +8,10 @@ router.post(
   auth(),
   workspaceController.createWorkspace,
 );
+router.get(
+  "/:organizationId/workspaces/:workspaceId",
+  auth(),
+  workspaceController.getSingleWorkspaceById,
+);
+
 export const workspaceRoutes = router;
