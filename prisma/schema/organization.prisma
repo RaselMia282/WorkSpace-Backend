@@ -8,7 +8,7 @@ model Organization {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
-
+  workspaces Workspace[]
   createdBy User                 @relation("OrganizationCreator", fields: [createdById], references: [id])
   members   OrganizationMember[]
 
