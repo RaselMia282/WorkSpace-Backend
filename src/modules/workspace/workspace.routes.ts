@@ -1,11 +1,14 @@
 import { Router } from "express";
 import { workspaceController } from "./workspace.controller";
 import { auth } from "../auth/auth.middlewate";
+import { requireOrgRole } from "../auth/orgAuth.middleware";
+import { OrganizationRole } from "../../generated/prisma/enums";
 
 const router = Router();
 router.post(
   "/:organizationId/workspaces",
   auth(),
+
   workspaceController.createWorkspace,
 );
 router.get(
@@ -23,14 +26,15 @@ router.get(
 router.patch(
   "/:organizationId/workspaces/:workspaceId",
   auth(),
+  requireOrgRole(OrganizationRole.ADMIN, OrganizationRole.OWNER),
   workspaceController.updateWorkspace,
 );
 
 router.delete(
   "/:organizationId/workspaces/:workspaceId",
   auth(),
+  requireOrgRole(OrganizationRole.ADMIN, OrganizationRole.OWNER),
   workspaceController.deleteWorkspace,
 );
-
 
 export const workspaceRoutes = router;
