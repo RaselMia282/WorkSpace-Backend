@@ -39,7 +39,25 @@ const getSingleWorkspaceById = catchAsync(
   },
 );
 
+const getAllWorkspace = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const { organizationId } = req.params;
+
+    const result = await workspaceService.getAllWorkspaceIntoDB(
+      organizationId as string,
+    );
+
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Workspaces retrieved successfully",
+      data: result,
+    });
+  },
+);
+
 export const workspaceController = {
   createWorkspace,
   getSingleWorkspaceById,
+  getAllWorkspace,
 };

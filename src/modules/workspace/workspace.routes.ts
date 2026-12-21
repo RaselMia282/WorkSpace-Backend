@@ -14,4 +14,10 @@ router.get(
   workspaceController.getSingleWorkspaceById,
 );
 
+router.get(
+  "/:organizationId/workspaces",
+  auth(),
+  workspaceController.getAllWorkspace,
+);
+
 export const workspaceRoutes = router;

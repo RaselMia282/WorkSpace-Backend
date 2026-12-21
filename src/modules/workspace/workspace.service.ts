@@ -73,7 +73,24 @@ const getSingleWorkspaceByIdIntoDB = async (
   return workspace;
 };
 
+const getAllWorkspaceIntoDB = async (
+  organizationId: string,
+): Promise<WorkspaceRecord[]> => {
+  const workspaces = await prisma.workspace.findMany({
+    where: {
+      organizationId,
+      archivedAt: null,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+
+  return workspaces;
+};
+
 export const workspaceService = {
   createWorkspaceIntoDB,
   getSingleWorkspaceByIdIntoDB,
+  getAllWorkspaceIntoDB,
 };
