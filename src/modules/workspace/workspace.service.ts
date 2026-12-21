@@ -94,7 +94,6 @@ const updateWorkspaceIntoDB = async (
   workspaceId: string,
   payload: Partial<{ name: string; slug: string; description: string }>,
 ) => {
-  
   const existingWorkspace = await prisma.workspace.findFirst({
     where: {
       id: workspaceId,
@@ -107,7 +106,6 @@ const updateWorkspaceIntoDB = async (
     throw new Error("Workspace not found");
   }
 
-  
   if (payload.slug && payload.slug !== existingWorkspace.slug) {
     const slugExists = await prisma.workspace.findFirst({
       where: {
@@ -122,7 +120,6 @@ const updateWorkspaceIntoDB = async (
     }
   }
 
-  
   const updatedWorkspace = await prisma.workspace.update({
     where: {
       id: workspaceId,
@@ -133,10 +130,38 @@ const updateWorkspaceIntoDB = async (
   return updatedWorkspace;
 };
 
+const deleteWorkspaceIntoDB = async (
+  organizationId: string,
+  workspaceId: string,
+) => {
+  const existingWorkspace = await prisma.workspace.findFirst({
+    where: {
+      id: workspaceId,
+      organizationId,
+      archivedAt: null,
+    },
+  });
+
+  if (!existingWorkspace) {
+    throw new Error("Workspace not found or already archived");
+  }
+
+  const archivedWorkspace = await prisma.workspace.update({
+    where: {
+      id: workspaceId,
+    },
+    data: {
+      archivedAt: new Date(),
+    },
+  });
+
+  return archivedWorkspace;
+};
 
 export const workspaceService = {
   createWorkspaceIntoDB,
   getSingleWorkspaceByIdIntoDB,
   getAllWorkspaceIntoDB,
   updateWorkspaceIntoDB,
+  deleteWorkspaceIntoDB,
 };

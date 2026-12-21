@@ -26,4 +26,11 @@ router.patch(
   workspaceController.updateWorkspace,
 );
 
+router.delete(
+  "/:organizationId/workspaces/:workspaceId",
+  auth(),
+  workspaceController.deleteWorkspace,
+);
+
+
 export const workspaceRoutes = router;
