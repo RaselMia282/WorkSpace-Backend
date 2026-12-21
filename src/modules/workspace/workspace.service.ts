@@ -1,0 +1,58 @@
+import { prisma } from "../../lib/prisma";
+import type { CreateWorkspaceInput, WorkspaceRecord } from "./workspace.interface";
+
+const generateSlug = (value: string): string => {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+};
+
+const createWorkspaceIntoDB = async (
+  payload: CreateWorkspaceInput
+): Promise<WorkspaceRecord> => {
+  const { organizationId, createdById, name, description } = payload;
+
+  const slug = payload.slug ? generateSlug(payload.slug) : generateSlug(name);
+
+  if (!slug) {
+    throw new Error("Could not generate a valid slug from name");
+  }
+
+  const existingWorkspace = await prisma.workspace.findUnique({
+    where: {
+      organizationId_slug: {
+        organizationId,
+        slug,
+      },
+    },
+    select: { id: true },
+  });
+
+  if (existingWorkspace) {
+    throw new Error(
+      "A workspace with this slug already exists in the organization"
+    );
+  }
+
+  const workspace = await prisma.workspace.create({
+    data: {
+      organizationId,
+      createdById,
+      name: name.trim(),
+      slug,
+      description: description ?? null,
+    },
+  });
+
+  return workspace;
+};
+
+export const workspaceService = {
+  createWorkspaceIntoDB,
+};
+
+
