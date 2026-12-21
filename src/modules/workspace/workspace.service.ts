@@ -89,8 +89,54 @@ const getAllWorkspaceIntoDB = async (
   return workspaces;
 };
 
+const updateWorkspaceIntoDB = async (
+  organizationId: string,
+  workspaceId: string,
+  payload: Partial<{ name: string; slug: string; description: string }>,
+) => {
+  
+  const existingWorkspace = await prisma.workspace.findFirst({
+    where: {
+      id: workspaceId,
+      organizationId,
+      archivedAt: null,
+    },
+  });
+
+  if (!existingWorkspace) {
+    throw new Error("Workspace not found");
+  }
+
+  
+  if (payload.slug && payload.slug !== existingWorkspace.slug) {
+    const slugExists = await prisma.workspace.findFirst({
+      where: {
+        organizationId,
+        slug: payload.slug,
+        id: { not: workspaceId },
+      },
+    });
+
+    if (slugExists) {
+      throw new Error("A workspace with this slug already exists");
+    }
+  }
+
+  
+  const updatedWorkspace = await prisma.workspace.update({
+    where: {
+      id: workspaceId,
+    },
+    data: payload,
+  });
+
+  return updatedWorkspace;
+};
+
+
 export const workspaceService = {
   createWorkspaceIntoDB,
   getSingleWorkspaceByIdIntoDB,
   getAllWorkspaceIntoDB,
+  updateWorkspaceIntoDB,
 };
