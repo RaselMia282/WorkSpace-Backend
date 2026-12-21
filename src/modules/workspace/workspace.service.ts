@@ -1,5 +1,8 @@
 import { prisma } from "../../lib/prisma";
-import type { CreateWorkspaceInput, WorkspaceRecord } from "./workspace.interface";
+import type {
+  CreateWorkspaceInput,
+  WorkspaceRecord,
+} from "./workspace.interface";
 
 const generateSlug = (value: string): string => {
   return value
@@ -12,7 +15,7 @@ const generateSlug = (value: string): string => {
 };
 
 const createWorkspaceIntoDB = async (
-  payload: CreateWorkspaceInput
+  payload: CreateWorkspaceInput,
 ): Promise<WorkspaceRecord> => {
   const { organizationId, createdById, name, description } = payload;
 
@@ -34,7 +37,7 @@ const createWorkspaceIntoDB = async (
 
   if (existingWorkspace) {
     throw new Error(
-      "A workspace with this slug already exists in the organization"
+      "A workspace with this slug already exists in the organization",
     );
   }
 
@@ -51,8 +54,26 @@ const createWorkspaceIntoDB = async (
   return workspace;
 };
 
-export const workspaceService = {
-  createWorkspaceIntoDB,
+const getSingleWorkspaceByIdIntoDB = async (
+  organizationId: string,
+  workspaceId: string,
+): Promise<WorkspaceRecord> => {
+  const workspace = await prisma.workspace.findFirst({
+    where: {
+      id: workspaceId,
+      organizationId,
+      archivedAt: null,
+    },
+  });
+
+  if (!workspace) {
+    throw new Error("Workspace not found");
+  }
+
+  return workspace;
 };
 
-
+export const workspaceService = {
+  createWorkspaceIntoDB,
+  getSingleWorkspaceByIdIntoDB,
+};
