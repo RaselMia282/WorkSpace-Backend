@@ -7,15 +7,3 @@ enum AuthProvider {
   CREDENTIAL
   GOOGLE
 }
-
-enum OrganizationRole {
-  OWNER
-  ADMIN
-  MEMBER
-}
-
-enum MembershipStatus {
-  ACTIVE
-  SUSPENDED
-  REMOVED
-}
