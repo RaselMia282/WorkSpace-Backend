@@ -3,6 +3,7 @@ import config from "../../config";
 import { prisma } from "../../lib/prisma";
 import {
   IForgotPassword,
+  IGoogleLogin,
   Ilogin,
   IPendingRegistration,
   IRegisterUser,
@@ -18,6 +19,9 @@ import {
   sendWelcomeEmail,
 } from "../../utils/sendVerificationEmail";
 import { jwtUtilis } from "../../utils/jwt";
+import { googleClient } from "../../lib/googleAuth";
+import { AuthProvider } from "../../generated/prisma/enums";
+import { TokenPayload } from "google-auth-library";
 
 const pendingRegisterUserIntoDB = async (payload: IRegisterUser) => {
   const { name, email, password, phone } = payload;
@@ -289,6 +293,110 @@ const getMyProfileIntoDB = async (userId: string) => {
   return result;
 };
 
+const googleLoginIntoDB = async (payload: IGoogleLogin) => {
+  let googleUser: TokenPayload | null | undefined = null;
+
+  try {
+    const ticket = await googleClient.verifyIdToken({
+      idToken: payload.idToken,
+      audience: config.google_client_id,
+    });
+    googleUser = ticket.getPayload();
+  } catch (error) {
+    console.log("Google Verification Error:", error);
+  }
+
+  // validation check
+  if (!googleUser || !googleUser.email) {
+    throw new Error("Invalid Google token or email missing");
+  }
+
+  const email = googleUser.email;
+  const googleId = googleUser.sub;
+  const firstName = googleUser.given_name || googleUser.name || "GOOGLE USER";
+  const lastName = googleUser.family_name || "";
+  const picture = googleUser.picture;
+
+  // find user in db
+  let user = await prisma.user.findUnique({
+    where: { email },
+    include: {
+      authAccounts: true,
+    },
+  });
+
+  const hasCredential = user?.authAccounts.some(
+    (account) => account.provider === AuthProvider.CREDENTIAL,
+  );
+  if (hasCredential) {
+    throw new Error(
+      "An account already exists with this email. Please login using your password.",
+    );
+  }
+
+  // if does not exist then create user and authAccount
+  if (!user) {
+    user = await prisma.user.create({
+      data: {
+        email,
+        name: `${firstName} ${lastName}`.trim(),
+        avatarUrl: picture,
+        emailVerifiedAt: new Date(),
+        lastLoginAt: new Date(),
+        authAccounts: {
+          create: {
+            provider: AuthProvider.GOOGLE,
+            providerAccountId: googleId,
+          },
+        },
+      },
+      include: {
+        authAccounts: true,
+      },
+    });
+  } else {
+    // existing Google user: update lastLoginAt
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+      include: {
+        authAccounts: true,
+      },
+    });
+  }
+
+  const jwtPayload = {
+    userId: user.id,
+    email: user.email,
+  };
+
+  const accessToken = jwtUtilis.createToken(
+    jwtPayload,
+    config.jwt_access_secret as string,
+    config.jwt_access_expire_in as string,
+  );
+
+  const refreshToken = jwtUtilis.createToken(
+    jwtPayload,
+    config.jwt_refresh_secret,
+    config.jwt_refresh_expire_in,
+  );
+
+  return {
+    accessToken,
+    refreshToken,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      avatarUrl: user.avatarUrl,
+      status: user.status,
+      emailVerifiedAt: user.emailVerifiedAt,
+      lastLoginAt: user.lastLoginAt,
+    },
+  };
+};
+
 export const authService = {
   pendingRegisterUserIntoDB,
   verifyEmailAndCreateUserIntoDB,
@@ -296,4 +404,5 @@ export const authService = {
   forgotPasswordIntoDB,
   resetPasswordIntoDB,
   getMyProfileIntoDB,
+  googleLoginIntoDB,
 };

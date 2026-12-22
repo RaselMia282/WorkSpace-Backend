@@ -9,5 +9,6 @@ router.post("/forgot-password", authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
 router.post("/logout", authController.logout);
 router.post("/me", authController.getMyProfile);
+router.post("/google-login", authController.googleLogin);
 
 export const authRoutes = router;
