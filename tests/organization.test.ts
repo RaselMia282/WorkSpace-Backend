@@ -217,6 +217,40 @@ test("Organization API", async (t) => {
   );
 
   await t.test(
+    "organization guard checks the role before controller validation",
+    async () => {
+      for (const actor of [owner, admin, member]) {
+        await request("GET", path, actor.token, 200);
+      }
+      await request("PATCH", path, member.token, 403, {});
+      await request("DELETE", path, member.token, 403);
+      await request("POST", transfer, admin.token, 403, {});
+      await request("POST", transfer, member.token, 403, {});
+      for (const actor of [outside, inactive, removed]) {
+        await request("POST", transfer, actor.token, 404, {});
+      }
+    },
+  );
+
+  await t.test(
+    "an owner in one organization can be a member in another",
+    async () => {
+      await prisma.organizationMember.create({
+        data: { organizationId: other.id, userId: owner.id, role: "MEMBER" },
+      });
+      const otherPath = "/" + other.id;
+      await request("GET", otherPath, owner.token, 200);
+      await request("PATCH", otherPath, owner.token, 403, { name: "Change" });
+      await request("DELETE", otherPath, owner.token, 403);
+      await request("POST", otherPath + "/transfer-owner", owner.token, 403, {
+        newOwnerId: owner.id,
+      });
+      await request("DELETE", otherPath, outside.token, 200);
+      await request("GET", otherPath, owner.token, 404);
+    },
+  );
+
+  await t.test(
     "owner/admin updates, validation and owner-only deletion",
     async () => {
       await request("PATCH", path, member.token, 403, { name: "Change" });

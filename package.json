@@ -13,7 +13,7 @@
     "prisma:validate": "prisma validate --config prisma7.config.ts",
     "prisma:migrate": "prisma migrate dev --config prisma7.config.ts",
     "prisma:studio": "prisma studio --config prisma7.config.ts",
-    "test:organization": "tsx --test tests/organization.test.ts"
+    "test:organization": "tsx --test tests/organization*.test.ts"
   },
   "keywords": [],
   "author": "",

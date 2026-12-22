@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, OrganizationRole } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import { ApiError } from "../../utils/apiError";
+import { orgRoles, withOrganizationAccess } from "./organization.access";
 import type {
   ICreateOrganization,
   IOrganizationList,
@@ -33,9 +34,6 @@ const handleWriteError = (error: unknown): never => {
         "SLUG_TAKEN",
         "Organization slug is already in use",
       );
-    }
-    if (error.code === "P2034" || error.code === "P2025") {
-      throw new ApiError(409, "CONFLICT", "Organization changed, please retry");
     }
   }
   throw error;
@@ -101,44 +99,12 @@ const getOrganizationFromDB = async (
   return organization;
 };
 
-// Keep the caller's role check and every dependent write in the same transaction.
-const withOrganizationAccess = <T>(
-  userId: string,
-  organizationId: string,
-  roles: OrganizationRole[],
-  write: (tx: Prisma.TransactionClient) => Promise<T>,
-) =>
-  prisma
-    .$transaction(
-      async (tx) => {
-        const membership = await tx.organizationMember.findUnique({
-          where: {
-            organizationId_userId: { organizationId, userId },
-            status: "ACTIVE",
-            organization: { deletedAt: null },
-          },
-          select: { role: true },
-        });
-        if (!membership) throw notFound();
-        if (!roles.includes(membership.role)) {
-          throw new ApiError(
-            403,
-            "FORBIDDEN",
-            "Insufficient organization permissions",
-          );
-        }
-        return write(tx);
-      },
-      { isolationLevel: "Serializable" },
-    )
-    .catch(handleWriteError);
-
 const updateOrganizationIntoDB = (
   userId: string,
   organizationId: string,
   payload: IUpdateOrganization,
 ) =>
-  withOrganizationAccess(userId, organizationId, ["OWNER", "ADMIN"], (tx) =>
+  withOrganizationAccess(userId, organizationId, orgRoles.update, (tx) =>
     tx.organization.update({
       where: { id: organizationId },
       data: {
@@ -148,10 +114,10 @@ const updateOrganizationIntoDB = (
         logoUrl: payload.logoUrl,
       },
     }),
-  );
+  ).catch(handleWriteError);
 
 const deleteOrganizationFromDB = (userId: string, organizationId: string) =>
-  withOrganizationAccess(userId, organizationId, ["OWNER"], (tx) =>
+  withOrganizationAccess(userId, organizationId, orgRoles.ownerOnly, (tx) =>
     tx.organization.update({
       where: { id: organizationId },
       data: { deletedAt: new Date() },
@@ -164,33 +130,38 @@ const transferOwnershipIntoDB = (
   organizationId: string,
   { newOwnerId }: ITransferOwner,
 ) =>
-  withOrganizationAccess(userId, organizationId, ["OWNER"], async (tx) => {
-    const target = await tx.organizationMember.findUnique({
-      where: {
-        organizationId_userId: { organizationId, userId: newOwnerId },
-        status: "ACTIVE",
-        user: { status: "ACTIVE", deletedAt: null },
-      },
-      select: { id: true, role: true },
-    });
-    if (!target || target.role === "OWNER") {
-      throw new ApiError(
-        400,
-        "INVALID_NEW_OWNER",
-        "Choose another active member of this organization",
-      );
-    }
+  withOrganizationAccess(
+    userId,
+    organizationId,
+    orgRoles.ownerOnly,
+    async (tx) => {
+      const target = await tx.organizationMember.findUnique({
+        where: {
+          organizationId_userId: { organizationId, userId: newOwnerId },
+          status: "ACTIVE",
+          user: { status: "ACTIVE", deletedAt: null },
+        },
+        select: { id: true, role: true },
+      });
+      if (!target || target.role === "OWNER") {
+        throw new ApiError(
+          400,
+          "INVALID_NEW_OWNER",
+          "Choose another active member of this organization",
+        );
+      }
 
-    await tx.organizationMember.update({
-      where: { id: target.id, organizationId },
-      data: { role: "OWNER" },
-    });
-    await tx.organizationMember.update({
-      where: { organizationId_userId: { organizationId, userId } },
-      data: { role: "ADMIN" },
-    });
-    return { organizationId, newOwnerId };
-  });
+      await tx.organizationMember.update({
+        where: { id: target.id, organizationId },
+        data: { role: "OWNER" },
+      });
+      await tx.organizationMember.update({
+        where: { organizationId_userId: { organizationId, userId } },
+        data: { role: "ADMIN" },
+      });
+      return { organizationId, newOwnerId };
+    },
+  );
 
 export const organizationService = {
   createOrganizationIntoDB,

@@ -11,6 +11,7 @@ model Organization {
   workspaces Workspace[]
   createdBy User                 @relation("OrganizationCreator", fields: [createdById], references: [id])
   members   OrganizationMember[]
+  invitations OrganizationInvitation[]
 
   @@map("organizations")
 }

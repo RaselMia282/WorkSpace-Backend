@@ -8,6 +8,10 @@ info:
     Errors include VALIDATION_ERROR (400), UNAUTHORIZED (401), FORBIDDEN (403),
     NOT_FOUND (404 for missing, deleted or inaccessible organizations),
     SLUG_TAKEN or CONFLICT (409), PAYLOAD_TOO_LARGE (413) and INTERNAL_SERVER_ERROR (500).
+    Member operations can return MEMBER_NOT_FOUND (404) and OWNER_PROTECTED (409).
+    Invitation errors include INVALID_INVITATION (400), INVITATION_EMAIL_MISMATCH (403),
+    INVITATION_NOT_FOUND (404), ALREADY_MEMBER, INVITATION_PENDING or INVITATION_CLOSED (409)
+    and INVITATION_DELIVERY_FAILED (502).
 servers:
   - url: /api/v1
 security:
@@ -139,17 +143,266 @@ paths:
                           organizationId: { type: string, format: uuid }
                           newOwnerId: { type: string, format: uuid }
         default: { $ref: '#/components/responses/Error' }
+  /organizations/{organizationId}/members:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    get:
+      summary: List active and suspended members as an active member
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          $ref: '#/components/responses/MemberList'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/members/{memberId}:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    - in: path
+      name: memberId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: Get a member by membership UUID as an active member
+      responses:
+        '200':
+          $ref: '#/components/responses/Member'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Remove a non-owner as OWNER or a regular member as ADMIN
+      responses:
+        '200':
+          $ref: '#/components/responses/Member'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/members/{memberId}/role:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    - in: path
+      name: memberId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: Change a non-owner role as OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - role
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - ADMIN
+                  - MEMBER
+      responses:
+        '200':
+          $ref: '#/components/responses/Member'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/members/{memberId}/status:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    - in: path
+      name: memberId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: Suspend or reactivate a non-owner as OWNER or a regular member as ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - ACTIVE
+                  - SUSPENDED
+      responses:
+        '200':
+          $ref: '#/components/responses/Member'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/leave:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    post:
+      summary: Leave as an active member while retaining at least one active owner
+      responses:
+        '200':
+          $ref: '#/components/responses/Member'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/invitations:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    post:
+      summary: Invite a member as OWNER or ADMIN. Only OWNER can invite admins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - email
+              - role
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 150
+                role: { type: string, enum: [ADMIN, MEMBER] }
+      responses:
+        '201':
+          $ref: '#/components/responses/Invitation'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      summary: List all invitations as OWNER or ADMIN, newest first
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          $ref: '#/components/responses/InvitationList'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/invitations/{invitationId}/resend:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    - in: path
+      name: invitationId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: Replace the code for seven days as OWNER or ADMIN. Admin invitations require OWNER.
+      responses:
+        '200':
+          $ref: '#/components/responses/Invitation'
+        default:
+          $ref: '#/components/responses/Error'
+  /organizations/{organizationId}/invitations/{invitationId}:
+    parameters:
+    - $ref: '#/components/parameters/OrganizationId'
+    - in: path
+      name: invitationId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    delete:
+      summary: Revoke an open invitation as OWNER or ADMIN. Admin invitations require OWNER.
+      responses:
+        '200':
+          $ref: '#/components/responses/Invitation'
+        default:
+          $ref: '#/components/responses/Error'
+  /invitations/accept:
+    post:
+      summary: Join using the one-time code and the invited verified account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+      responses:
+        '200':
+          $ref: '#/components/responses/Membership'
+        default:
+          $ref: '#/components/responses/Error'
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
     accessCookie: { type: apiKey, in: cookie, name: accessToken }
   parameters:
+    Page:
+      in: query
+      name: page
+      schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 }
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
     OrganizationId:
       in: path
       required: true
       name: organizationId
       schema: { type: string, format: uuid }
   schemas:
+    Membership:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        role: { type: string, enum: [OWNER, ADMIN, MEMBER] }
+        status: { type: string, enum: [ACTIVE, SUSPENDED, REMOVED] }
+        invitedById: { type: [string, 'null'], format: uuid }
+        joinedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Member:
+      allOf:
+        - $ref: '#/components/schemas/Membership'
+        - type: object
+          properties:
+            user:
+              type: object
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                email: { type: string, format: email }
+                avatarUrl: { type: [string, 'null'] }
+    Invitation:
+      type: object
+      description: Only the recipient receives the code by email. It expires after seven days.
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [ADMIN, MEMBER] }
+        invitedById: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
     Fields:
       type: object
       minProperties: 1
@@ -192,6 +445,69 @@ components:
               - type: object
                 properties:
                   data: { $ref: '#/components/schemas/Organization' }
+    Member:
+      description: Member
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Success'
+            - type: object
+              properties:
+                data:
+                  $ref: '#/components/schemas/Member'
+    Membership:
+      description: Membership
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Success'
+            - type: object
+              properties:
+                data:
+                  $ref: '#/components/schemas/Membership'
+    Invitation:
+      description: Invitation
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Success'
+            - type: object
+              properties:
+                data:
+                  $ref: '#/components/schemas/Invitation'
+    MemberList:
+      description: Member list
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Success'
+            - type: object
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Member'
+                pagination:
+                  $ref: '#/components/schemas/Pagination'
+    InvitationList:
+      description: Invitation list
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Success'
+            - type: object
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Invitation'
+                pagination:
+                  $ref: '#/components/schemas/Pagination'
     Error:
       description: Request failed
       content:
