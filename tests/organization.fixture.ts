@@ -20,6 +20,9 @@ export async function setupOrganization(t: TestContext) {
   t.after(async () => {
     server.close();
     const where = { createdById: { in: ids } };
+    await prisma.organizationInvitation.deleteMany({
+      where: { organization: where },
+    });
     await prisma.organizationMember.deleteMany({
       where: { organization: where },
     });

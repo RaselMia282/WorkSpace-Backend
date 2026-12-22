@@ -16,6 +16,7 @@ model User {
   createdOrganizations Organization[]       @relation("OrganizationCreator")
   memberships          OrganizationMember[] @relation("MemberUser")
   invitedMembers       OrganizationMember[] @relation("MemberInviter")
+  sentInvitations OrganizationInvitation[]
 
   @@map("users")
 }

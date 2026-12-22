@@ -3,11 +3,13 @@ import { auth } from "../auth/auth.middlewate";
 import { requireOrgRole } from "../auth/orgAuth.middleware";
 import { orgRoles } from "./organization.access";
 import { organizationMemberRoutes } from "../organizationMember/organizationMember.routes";
+import { organizationInvitationRoutes } from "../organizationInvitation/organizationInvitation.routes";
 import { organizationController } from "./organization.controller";
 
 const router = Router();
 router.use(auth());
 router.use(organizationMemberRoutes);
+router.use(organizationInvitationRoutes);
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get(
