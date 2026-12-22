@@ -1,76 +1,67 @@
-import { Request, Response, NextFunction } from "express";
-
-import { JwtPayload } from "jsonwebtoken";
-import { Role } from "../../generated/prisma/enums";
-
+import { JsonWebTokenError } from "jsonwebtoken";
+import { z } from "zod";
 import config from "../../config";
 import { prisma } from "../../lib/prisma";
-import { catchAsync } from "../../utils/catchAsync";
+import { ApiError } from "../../utils/apiError";
+import type { RequestHandler } from "express";
 import { jwtUtilis } from "../../utils/jwt";
 
 declare global {
   namespace Express {
     interface Request {
-      user?: {
-        email: string;
-        id: string;
-        role: Role;
-      };
+      user?: { id: string; email: string };
     }
   }
 }
 
-export const auth = (...requiredRoles: Role[]) => {
-  return catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    console.log("🔥 AUTH MIDDLEWARE HIT");
+// The login token identifies the user. Roles belong to organization memberships.
+export const auth = (): RequestHandler => async (req, res, next) => {
+  const headerToken = req.headers.authorization?.replace(/^Bearer\s+/i, "");
+  const token = req.cookies?.accessToken || headerToken;
+  const unauthorized = new ApiError(
+    401,
+    "UNAUTHORIZED",
+    "A valid access token is required",
+  );
+  if (!token || typeof token !== "string") throw unauthorized;
+  if (!config.jwt_access_secret)
+    throw new Error("JWT access secret is not configured");
 
-    const token = req.cookies?.accessToken
-      ? req.cookies.accessToken
-      : req.headers.authorization?.startsWith("Bearer")
-        ? req.headers.authorization.split(" ")[1]
-        : req.headers.authorization;
+  if (
+    req.cookies?.accessToken &&
+    req.method !== "GET" &&
+    req.headers["sec-fetch-site"] === "cross-site"
+  ) {
+    throw new ApiError(
+      403,
+      "FORBIDDEN",
+      "Cross-site cookie requests are not allowed",
+    );
+  }
 
-    if (!token) {
-      throw new Error(
-        "You are not logged in.Please log in to access this resource",
-      );
-    }
+  let payload;
+  try {
+    payload = jwtUtilis.verifyToken(token, config.jwt_access_secret);
+  } catch (error) {
+    if (error instanceof JsonWebTokenError) throw unauthorized;
+    throw error;
+  }
+  if (
+    !z.uuid().safeParse(payload.id).success ||
+    typeof payload.email !== "string"
+  ) {
+    throw unauthorized;
+  }
 
-    const verifyToken = jwtUtilis.verifyToken(
-      token,
-      config.jwt_access_secret as string,
-    ) as JwtPayload;
-    console.log(verifyToken, "token-verified");
-
-    if (!verifyToken) {
-      throw new Error("Invalid token");
-    }
-
-    const { id, email, role } = verifyToken;
-    console.log("Token payload role:", role);
-    console.log("Required roles for this route:", requiredRoles);
-    console.log("Is role matched?:", requiredRoles.includes(role));
-
-    if (requiredRoles.length > 0 && !requiredRoles.includes(role)) {
-      throw new Error(
-        "You are forbidden.You are not eligible to access this routes",
-      );
-    }
-    const user = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (!user) {
-      throw new Error("User not found");
-    }
-
-    req.user = {
-      id,
-
-      role,
-      email,
-    };
-
-    next();
+  const user = await prisma.user.findUnique({
+    where: { id: payload.id, email: payload.email, deletedAt: null },
+    select: { id: true, email: true, status: true },
   });
+  if (!user) throw unauthorized;
+  if (user.status !== "ACTIVE") {
+    throw new ApiError(403, "FORBIDDEN", "Your account is suspended");
+  }
+
+  req.user = { id: user.id, email: user.email };
+  next();
 };
