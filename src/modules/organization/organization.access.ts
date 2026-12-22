@@ -1,8 +1,9 @@
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import {
   MembershipStatus,
   OrganizationRole,
 } from "../../generated/prisma/enums";
+import { prisma } from "../../lib/prisma";
 import { ApiError } from "../../utils/apiError";
 
 export const orgRoles = {
@@ -28,7 +29,7 @@ export const assertOrgRole = async (
       status: MembershipStatus.ACTIVE,
       organization: { deletedAt: null },
     },
-    select: { role: true },
+    select: { id: true, role: true },
   });
 
   if (!membership) {
@@ -41,4 +42,38 @@ export const assertOrgRole = async (
       "Insufficient organization permissions",
     );
   }
+  return membership;
 };
+
+export const runOrganizationTransaction = async <T>(
+  operation: (tx: Prisma.TransactionClient) => Promise<T>,
+) => {
+  try {
+    return await prisma.$transaction(operation, {
+      isolationLevel: "Serializable",
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === "P2034" || error.code === "P2025")
+    ) {
+      throw new ApiError(409, "CONFLICT", "Organization changed, please retry");
+    }
+    throw error;
+  }
+};
+
+// Recheck the caller's membership in the same snapshot as the protected operation.
+export const withOrganizationAccess = <T>(
+  userId: string,
+  organizationId: string,
+  roles: readonly OrganizationRole[],
+  operation: (
+    tx: Prisma.TransactionClient,
+    actor: { id: string; role: OrganizationRole },
+  ) => Promise<T>,
+) =>
+  runOrganizationTransaction(async (tx) => {
+    const actor = await assertOrgRole(tx, userId, organizationId, roles);
+    return operation(tx, actor);
+  });
