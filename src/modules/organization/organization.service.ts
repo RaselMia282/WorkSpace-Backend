@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, OrganizationRole } from "../../generated/prisma/client";
 import { prisma } from "../../lib/prisma";
 import { ApiError } from "../../utils/apiError";
+import { assertOrgRole, orgRoles } from "./organization.access";
 import type {
   ICreateOrganization,
   IOrganizationList,
@@ -105,28 +106,13 @@ const getOrganizationFromDB = async (
 const withOrganizationAccess = <T>(
   userId: string,
   organizationId: string,
-  roles: OrganizationRole[],
+  roles: readonly OrganizationRole[],
   write: (tx: Prisma.TransactionClient) => Promise<T>,
 ) =>
   prisma
     .$transaction(
       async (tx) => {
-        const membership = await tx.organizationMember.findUnique({
-          where: {
-            organizationId_userId: { organizationId, userId },
-            status: "ACTIVE",
-            organization: { deletedAt: null },
-          },
-          select: { role: true },
-        });
-        if (!membership) throw notFound();
-        if (!roles.includes(membership.role)) {
-          throw new ApiError(
-            403,
-            "FORBIDDEN",
-            "Insufficient organization permissions",
-          );
-        }
+        await assertOrgRole(tx, userId, organizationId, roles);
         return write(tx);
       },
       { isolationLevel: "Serializable" },
@@ -138,7 +124,7 @@ const updateOrganizationIntoDB = (
   organizationId: string,
   payload: IUpdateOrganization,
 ) =>
-  withOrganizationAccess(userId, organizationId, ["OWNER", "ADMIN"], (tx) =>
+  withOrganizationAccess(userId, organizationId, orgRoles.update, (tx) =>
     tx.organization.update({
       where: { id: organizationId },
       data: {
@@ -151,7 +137,7 @@ const updateOrganizationIntoDB = (
   );
 
 const deleteOrganizationFromDB = (userId: string, organizationId: string) =>
-  withOrganizationAccess(userId, organizationId, ["OWNER"], (tx) =>
+  withOrganizationAccess(userId, organizationId, orgRoles.ownerOnly, (tx) =>
     tx.organization.update({
       where: { id: organizationId },
       data: { deletedAt: new Date() },
@@ -164,33 +150,38 @@ const transferOwnershipIntoDB = (
   organizationId: string,
   { newOwnerId }: ITransferOwner,
 ) =>
-  withOrganizationAccess(userId, organizationId, ["OWNER"], async (tx) => {
-    const target = await tx.organizationMember.findUnique({
-      where: {
-        organizationId_userId: { organizationId, userId: newOwnerId },
-        status: "ACTIVE",
-        user: { status: "ACTIVE", deletedAt: null },
-      },
-      select: { id: true, role: true },
-    });
-    if (!target || target.role === "OWNER") {
-      throw new ApiError(
-        400,
-        "INVALID_NEW_OWNER",
-        "Choose another active member of this organization",
-      );
-    }
+  withOrganizationAccess(
+    userId,
+    organizationId,
+    orgRoles.ownerOnly,
+    async (tx) => {
+      const target = await tx.organizationMember.findUnique({
+        where: {
+          organizationId_userId: { organizationId, userId: newOwnerId },
+          status: "ACTIVE",
+          user: { status: "ACTIVE", deletedAt: null },
+        },
+        select: { id: true, role: true },
+      });
+      if (!target || target.role === "OWNER") {
+        throw new ApiError(
+          400,
+          "INVALID_NEW_OWNER",
+          "Choose another active member of this organization",
+        );
+      }
 
-    await tx.organizationMember.update({
-      where: { id: target.id, organizationId },
-      data: { role: "OWNER" },
-    });
-    await tx.organizationMember.update({
-      where: { organizationId_userId: { organizationId, userId } },
-      data: { role: "ADMIN" },
-    });
-    return { organizationId, newOwnerId };
-  });
+      await tx.organizationMember.update({
+        where: { id: target.id, organizationId },
+        data: { role: "OWNER" },
+      });
+      await tx.organizationMember.update({
+        where: { organizationId_userId: { organizationId, userId } },
+        data: { role: "ADMIN" },
+      });
+      return { organizationId, newOwnerId };
+    },
+  );
 
 export const organizationService = {
   createOrganizationIntoDB,

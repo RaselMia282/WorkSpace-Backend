@@ -1,16 +1,31 @@
 import { Router } from "express";
 import { auth } from "../auth/auth.middlewate";
+import { requireOrgRole } from "../auth/orgAuth.middleware";
+import { orgRoles } from "./organization.access";
 import { organizationController } from "./organization.controller";
 
 const router = Router();
 router.use(auth());
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
-router.get("/:organizationId", organizationController.getOrganization);
-router.patch("/:organizationId", organizationController.updateOrganization);
-router.delete("/:organizationId", organizationController.deleteOrganization);
+router.get(
+  "/:organizationId",
+  requireOrgRole(...orgRoles.read),
+  organizationController.getOrganization,
+);
+router.patch(
+  "/:organizationId",
+  requireOrgRole(...orgRoles.update),
+  organizationController.updateOrganization,
+);
+router.delete(
+  "/:organizationId",
+  requireOrgRole(...orgRoles.ownerOnly),
+  organizationController.deleteOrganization,
+);
 router.post(
   "/:organizationId/transfer-owner",
+  requireOrgRole(...orgRoles.ownerOnly),
   organizationController.transferOwnership,
 );
 
