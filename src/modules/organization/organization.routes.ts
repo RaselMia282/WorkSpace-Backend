@@ -15,6 +15,7 @@ import { commentRoutes } from "../comment/comment.routes";
 import { labelRoutes } from "../label/label.routes";
 import { attachmentRoutes } from "../attachment/attachment.routes";
 import { aiRoutes } from "../ai/ai.routes";
+import { dashboardRoutes } from "../dashboard/dashboard.routes";
 
 const router = Router();
 router.use(auth());
@@ -30,6 +31,7 @@ router.use(commentRoutes);
 router.use(labelRoutes);
 router.use(attachmentRoutes);
 router.use(aiRoutes);
+router.use(dashboardRoutes);
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get(
