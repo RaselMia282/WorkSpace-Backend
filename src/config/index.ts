@@ -6,7 +6,12 @@ dotenv.config({
 });
 
 export default {
-  port: process.env.PORT || 8000,
+  port: Number(process.env.PORT) || 8000,
+  node_env: process.env.NODE_ENV || "development",
+  cors_origins: (process.env.CORS_ORIGIN || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   database_url: process.env.DATABASE_URL,
   app_url: process.env.APP_URL,
   otp_secret: process.env.OTP_SECRET,

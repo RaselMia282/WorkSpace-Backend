@@ -20,6 +20,15 @@ export async function setupOrganization(t: TestContext) {
   t.after(async () => {
     server.close();
     const where = { createdById: { in: ids } };
+    // Rows from the project management modules reference the organization.
+    // Deleting projects cascades to members, milestones, tasks and task children.
+    const owned = { organization: where };
+    await prisma.project.deleteMany({ where: owned });
+    await prisma.label.deleteMany({ where: owned });
+    await prisma.workspace.deleteMany({ where: owned });
+    await prisma.aIGeneration.deleteMany({ where: owned });
+    await prisma.activityLog.deleteMany({ where: owned });
+    await prisma.notification.deleteMany({ where: owned });
     await prisma.organizationInvitation.deleteMany({
       where: { organization: where },
     });

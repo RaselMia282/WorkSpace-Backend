@@ -1,0 +1,38 @@
+// PRD 4.9. milestoneId is optional, parentTaskId supports subtasks and
+// position orders cards within a Kanban column.
+model Task {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  projectId      String       @db.Uuid
+  milestoneId    String?      @db.Uuid
+  parentTaskId   String?      @db.Uuid
+  title          String
+  description    String?
+  status         TaskStatus   @default(TODO)
+  priority       TaskPriority @default(MEDIUM)
+  position       Int          @default(0)
+  startDate      DateTime?
+  dueDate        DateTime?
+  createdById    String       @db.Uuid
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  archivedAt     DateTime?
+
+  project    Project    @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  milestone  Milestone? @relation(fields: [milestoneId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  parentTask Task?      @relation("Subtasks", fields: [parentTaskId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  subtasks   Task[]     @relation("Subtasks")
+  createdBy  User       @relation("TaskCreator", fields: [createdById], references: [id])
+
+  assignees   TaskAssignee[]
+  comments    TaskComment[]
+  labels      TaskLabel[]
+  attachments Attachment[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, projectId, status, position])
+  @@index([parentTaskId])
+  @@index([milestoneId])
+  @@map("tasks")
+}

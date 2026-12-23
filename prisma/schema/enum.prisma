@@ -19,3 +19,72 @@ enum MembershipStatus {
   SUSPENDED
   REMOVED
 }
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectVisibility {
+  PRIVATE
+  ORGANIZATION
+}
+
+enum ProjectMemberRole {
+  MANAGER
+  MEMBER
+  VIEWER
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  BLOCKED
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_UPDATED
+  TASK_COMMENTED
+  TASK_DEADLINE
+  PROJECT_UPDATED
+  MEMBER_INVITED
+}
+
+enum EntityType {
+  ORGANIZATION
+  WORKSPACE
+  PROJECT
+  TASK
+  MILESTONE
+}
+
+enum AIFeatureType {
+  TASK_DESCRIPTION
+  PROJECT_BREAKDOWN
+}
+
+enum AIGenerationStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}

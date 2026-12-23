@@ -1,0 +1,18 @@
+// PRD 4.14. File metadata only: the bytes live in object storage.
+model Attachment {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  taskId         String   @db.Uuid
+  uploadedById   String   @db.Uuid
+  fileName       String
+  fileUrl        String
+  mimeType       String
+  fileSize       BigInt
+  createdAt      DateTime @default(now())
+
+  task       Task @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  uploadedBy User @relation("AttachmentUploader", fields: [uploadedById], references: [id])
+
+  @@index([organizationId, taskId])
+  @@map("attachments")
+}

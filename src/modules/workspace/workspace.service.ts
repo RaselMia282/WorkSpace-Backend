@@ -1,4 +1,22 @@
 import { prisma } from "../../lib/prisma";
+import { ApiError } from "../../utils/apiError";
+import { recordActivity } from "../activityLog/activityLog.service";
+
+const logWorkspace = (
+  workspace: { id: string; organizationId: string; name: string },
+  actorId: string | null,
+  action: string,
+) =>
+  recordActivity(prisma, {
+    organizationId: workspace.organizationId,
+    actorId,
+    entityType: "WORKSPACE",
+    entityId: workspace.id,
+    action,
+    metadata: { name: workspace.name },
+  }).catch((error: unknown) =>
+    console.error("Failed to record workspace activity:", error),
+  );
 import type {
   CreateWorkspaceInput,
   WorkspaceRecord,
@@ -22,7 +40,11 @@ const createWorkspaceIntoDB = async (
   const slug = payload.slug ? generateSlug(payload.slug) : generateSlug(name);
 
   if (!slug) {
-    throw new Error("Could not generate a valid slug from name");
+    throw new ApiError(
+      400,
+      "INVALID_SLUG",
+      "Could not generate a valid slug from name",
+    );
   }
 
   const existingWorkspace = await prisma.workspace.findUnique({
@@ -36,7 +58,9 @@ const createWorkspaceIntoDB = async (
   });
 
   if (existingWorkspace) {
-    throw new Error(
+    throw new ApiError(
+      409,
+      "SLUG_TAKEN",
       "A workspace with this slug already exists in the organization",
     );
   }
@@ -50,6 +74,7 @@ const createWorkspaceIntoDB = async (
       description: description ?? null,
     },
   });
+  await logWorkspace(workspace, createdById, "workspace.created");
 
   return workspace;
 };
@@ -67,7 +92,7 @@ const getSingleWorkspaceByIdIntoDB = async (
   });
 
   if (!workspace) {
-    throw new Error("Workspace not found");
+    throw new ApiError(404, "WORKSPACE_NOT_FOUND", "Workspace not found");
   }
 
   return workspace;
@@ -93,6 +118,7 @@ const updateWorkspaceIntoDB = async (
   organizationId: string,
   workspaceId: string,
   payload: Partial<{ name: string; slug: string; description: string }>,
+  actorId: string | null = null,
 ) => {
   const existingWorkspace = await prisma.workspace.findFirst({
     where: {
@@ -103,7 +129,7 @@ const updateWorkspaceIntoDB = async (
   });
 
   if (!existingWorkspace) {
-    throw new Error("Workspace not found");
+    throw new ApiError(404, "WORKSPACE_NOT_FOUND", "Workspace not found");
   }
 
   if (payload.slug && payload.slug !== existingWorkspace.slug) {
@@ -116,7 +142,11 @@ const updateWorkspaceIntoDB = async (
     });
 
     if (slugExists) {
-      throw new Error("A workspace with this slug already exists");
+      throw new ApiError(
+      409,
+      "SLUG_TAKEN",
+      "A workspace with this slug already exists",
+    );
     }
   }
 
@@ -127,12 +157,14 @@ const updateWorkspaceIntoDB = async (
     data: payload,
   });
 
+  await logWorkspace(updatedWorkspace, actorId, "workspace.updated");
   return updatedWorkspace;
 };
 
 const deleteWorkspaceIntoDB = async (
   organizationId: string,
   workspaceId: string,
+  actorId: string | null = null,
 ) => {
   const existingWorkspace = await prisma.workspace.findFirst({
     where: {
@@ -143,7 +175,11 @@ const deleteWorkspaceIntoDB = async (
   });
 
   if (!existingWorkspace) {
-    throw new Error("Workspace not found or already archived");
+    throw new ApiError(
+      404,
+      "WORKSPACE_NOT_FOUND",
+      "Workspace not found or already archived",
+    );
   }
 
   const archivedWorkspace = await prisma.workspace.update({
@@ -155,6 +191,7 @@ const deleteWorkspaceIntoDB = async (
     },
   });
 
+  await logWorkspace(archivedWorkspace, actorId, "workspace.archived");
   return archivedWorkspace;
 };
 

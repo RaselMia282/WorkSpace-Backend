@@ -18,5 +18,20 @@ model User {
   invitedMembers       OrganizationMember[] @relation("MemberInviter")
   sentInvitations OrganizationInvitation[]
 
+  // Back-relations for the project management models (no columns on users).
+  createdProjects      Project[]       @relation("ProjectCreator")
+  projectMemberships   ProjectMember[] @relation("ProjectMemberUser")
+  addedProjectMembers  ProjectMember[] @relation("ProjectMemberAdder")
+  createdMilestones    Milestone[]     @relation("MilestoneCreator")
+  createdTasks         Task[]          @relation("TaskCreator")
+  taskAssignments      TaskAssignee[]  @relation("TaskAssigneeUser")
+  assignedTasks        TaskAssignee[]  @relation("TaskAssigner")
+  taskComments         TaskComment[]   @relation("TaskCommentAuthor")
+  createdLabels        Label[]         @relation("LabelCreator")
+  uploadedAttachments  Attachment[]    @relation("AttachmentUploader")
+  notifications        Notification[]  @relation("NotificationRecipient")
+  activityLogs         ActivityLog[]   @relation("ActivityActor")
+  aiGenerations        AIGeneration[]  @relation("AIGenerationUser")
+
   @@map("users")
 }

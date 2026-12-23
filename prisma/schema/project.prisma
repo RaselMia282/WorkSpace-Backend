@@ -1,0 +1,31 @@
+// PRD 4.6. A project belongs to one workspace of the same organization:
+// the composite foreign key on (workspaceId, organizationId) enforces it.
+model Project {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  workspaceId    String            @db.Uuid
+  name           String
+  projectKey     String
+  description    String?
+  status         ProjectStatus     @default(PLANNING)
+  visibility     ProjectVisibility @default(ORGANIZATION)
+  startDate      DateTime?
+  dueDate        DateTime?
+  createdById    String            @db.Uuid
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  archivedAt     DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  workspace    Workspace    @relation(fields: [workspaceId, organizationId], references: [id, organizationId])
+  createdBy    User         @relation("ProjectCreator", fields: [createdById], references: [id])
+
+  members    ProjectMember[]
+  milestones Milestone[]
+  tasks      Task[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, projectKey])
+  @@index([organizationId, workspaceId])
+  @@map("projects")
+}

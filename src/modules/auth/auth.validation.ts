@@ -94,3 +94,7 @@ export const verifyEmailSchema = z.object({
 });
 
 
+
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().trim().min(1),
+});
