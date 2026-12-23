@@ -14,6 +14,7 @@ import { taskAssigneeRoutes } from "../taskAssignee/taskAssignee.routes";
 import { commentRoutes } from "../comment/comment.routes";
 import { labelRoutes } from "../label/label.routes";
 import { attachmentRoutes } from "../attachment/attachment.routes";
+import { aiRoutes } from "../ai/ai.routes";
 
 const router = Router();
 router.use(auth());
@@ -28,6 +29,7 @@ router.use(taskAssigneeRoutes);
 router.use(commentRoutes);
 router.use(labelRoutes);
 router.use(attachmentRoutes);
+router.use(aiRoutes);
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get(
