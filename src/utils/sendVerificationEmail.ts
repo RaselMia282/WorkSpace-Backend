@@ -72,10 +72,11 @@ export const sendResetPasswordSuccessEmail = async (
 ) => {
   const templatePath = path.join(
     process.cwd(),
-    "src/templates/reset-success-message.ejs",
+    "src/templates/reset-password.ejs",
   );
   const html = await ejs.renderFile(templatePath, {
     name,
+    email,
   });
 
   await transporter.sendMail({

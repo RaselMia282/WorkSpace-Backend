@@ -13,7 +13,9 @@
     "prisma:validate": "prisma validate --config prisma7.config.ts",
     "prisma:migrate": "prisma migrate dev --config prisma7.config.ts",
     "prisma:studio": "prisma studio --config prisma7.config.ts",
-    "test:organization": "tsx --test tests/organization*.test.ts"
+    "test:organization": "tsx --test --test-concurrency=1 tests/organization*.test.ts",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "prisma:deploy": "prisma migrate deploy --config prisma7.config.ts"
   },
   "keywords": [],
   "author": "",
