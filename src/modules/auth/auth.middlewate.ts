@@ -17,7 +17,8 @@ declare global {
 // The login token identifies the user. Roles belong to organization memberships.
 export const auth = (): RequestHandler => async (req, res, next) => {
   const headerToken = req.headers.authorization?.replace(/^Bearer\s+/i, "");
-  const token = req.cookies?.accessToken || headerToken;
+  // An explicit Authorization header wins over the cookie (API clients, Postman).
+  const token = headerToken || req.cookies?.accessToken;
   const unauthorized = new ApiError(
     401,
     "UNAUTHORIZED",
@@ -28,6 +29,7 @@ export const auth = (): RequestHandler => async (req, res, next) => {
     throw new Error("JWT access secret is not configured");
 
   if (
+    !headerToken &&
     req.cookies?.accessToken &&
     req.method !== "GET" &&
     req.headers["sec-fetch-site"] === "cross-site"
