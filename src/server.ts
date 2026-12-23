@@ -4,8 +4,10 @@ import config from "./config";
 import { prisma } from "./lib/prisma";
 import { transporter } from "./lib/nodemailer";
 import { redisClient } from "./lib/redis";
+import { initSocket } from "./lib/socket";
 
 const server = http.createServer(app);
+initSocket(server);
 
 // Redis and SMTP back registration and password reset only: the API stays up without them.
 let redisErrorLogged = false;
