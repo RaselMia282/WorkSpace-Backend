@@ -11,6 +11,8 @@ import { projectMemberRoutes } from "../projectMember/projectMember.routes";
 import { milestoneRoutes } from "../milestone/milestone.routes";
 import { taskRoutes } from "../task/task.routes";
 import { taskAssigneeRoutes } from "../taskAssignee/taskAssignee.routes";
+import { commentRoutes } from "../comment/comment.routes";
+import { labelRoutes } from "../label/label.routes";
 
 const router = Router();
 router.use(auth());
@@ -22,6 +24,8 @@ router.use(projectMemberRoutes);
 router.use(milestoneRoutes);
 router.use(taskRoutes);
 router.use(taskAssigneeRoutes);
+router.use(commentRoutes);
+router.use(labelRoutes);
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get(

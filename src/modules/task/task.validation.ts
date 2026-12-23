@@ -31,6 +31,7 @@ export const createTaskSchema = z
   .strictObject({
     ...taskFields,
     assigneeIds: uuidList.optional(),
+    labelIds: uuidList.optional(),
   })
   .refine(dateOrder, dateOrderIssue);
 

@@ -24,6 +24,7 @@ import {
   type ITaskRef,
   withTaskAccess,
 } from "./task.access";
+import { assertLabelsInOrganization } from "../label/label.service";
 import { STATUS_TRANSITIONS, TASK_STATUSES } from "./task.constants";
 import type {
   IBoardQuery,
@@ -62,6 +63,9 @@ export const taskSelect = {
     select: { userId: true, createdAt: true, user: userSummary },
     orderBy: { createdAt: "asc" },
   },
+  labels: {
+    select: { label: { select: { id: true, name: true, color: true } } },
+  },
   _count: {
     select: {
       subtasks: { where: { archivedAt: null } },
@@ -73,13 +77,14 @@ export const taskSelect = {
 
 type TaskRecord = Prisma.TaskGetPayload<{ select: typeof taskSelect }>;
 
-// Flatten the join rows: assignees: [{ id, name, email, avatarUrl, assignedAt }].
+// Flatten the join rows: assignees: [{ id, name, ..., assignedAt }], labels: [{ id, name, color }].
 export const formatTask = (task: TaskRecord) => ({
   ...task,
   assignees: task.assignees.map(({ user, createdAt }) => ({
     ...user,
     assignedAt: createdAt,
   })),
+  labels: task.labels.map(({ label }) => label),
 });
 
 const loadTask = async (
@@ -227,7 +232,7 @@ const createTask = async (
   projectId: string,
   payload: ICreateTask,
 ) => {
-  const { assigneeIds = [], ...fields } = payload;
+  const { assigneeIds = [], labelIds = [], ...fields } = payload;
   const { task, assigned } = await withProjectAccess(
     userId,
     organizationId,
@@ -247,6 +252,11 @@ const createTask = async (
         organizationId,
         projectId,
         assigneeIds,
+      );
+      const labels = await assertLabelsInOrganization(
+        tx,
+        organizationId,
+        labelIds,
       );
       const status = fields.status ?? "TODO";
       const created = await tx.task.create({
@@ -269,6 +279,7 @@ const createTask = async (
               assignedById: userId,
             })),
           },
+          labels: { create: labels.map((labelId) => ({ labelId })) },
         },
         select: { id: true },
       });
