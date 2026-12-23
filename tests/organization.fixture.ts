@@ -105,6 +105,7 @@ export async function setupOrganization(t: TestContext) {
   const adminRow = await add(admin, "ADMIN");
   const memberRow = await add(member, "MEMBER");
   return {
+    url,
     prisma,
     request,
     user,
