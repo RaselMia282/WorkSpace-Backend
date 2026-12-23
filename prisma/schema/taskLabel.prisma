@@ -1,0 +1,14 @@
+// PRD 4.13. Joins tasks and labels of the same organization.
+model TaskLabel {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  taskId         String @db.Uuid
+  labelId        String @db.Uuid
+
+  task  Task  @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  label Label @relation(fields: [labelId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([taskId, labelId])
+  @@index([labelId])
+  @@map("task_labels")
+}

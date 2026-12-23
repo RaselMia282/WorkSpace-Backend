@@ -1,0 +1,18 @@
+// PRD 4.11. Task discussions. Deleting a comment is a soft delete.
+model TaskComment {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  taskId         String    @db.Uuid
+  userId         String    @db.Uuid
+  content        String
+  editedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  task Task @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  user User @relation("TaskCommentAuthor", fields: [userId], references: [id])
+
+  @@index([organizationId, taskId, createdAt])
+  @@map("task_comments")
+}

@@ -1,0 +1,21 @@
+// PRD 4.8. A delivery goal within a project.
+model Milestone {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  projectId      String          @db.Uuid
+  name           String
+  description    String?
+  status         MilestoneStatus @default(NOT_STARTED)
+  dueDate        DateTime?
+  createdById    String          @db.Uuid
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  project   Project @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  createdBy User    @relation("MilestoneCreator", fields: [createdById], references: [id])
+  tasks     Task[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, projectId])
+  @@map("milestones")
+}

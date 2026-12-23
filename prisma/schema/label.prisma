@@ -1,0 +1,17 @@
+// PRD 4.12. Reusable organization labels such as Bug or Feature.
+model Label {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  color          String
+  createdById    String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  createdBy    User         @relation("LabelCreator", fields: [createdById], references: [id])
+  tasks        TaskLabel[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, name])
+  @@map("labels")
+}

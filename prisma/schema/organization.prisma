@@ -13,5 +13,12 @@ model Organization {
   members   OrganizationMember[]
   invitations OrganizationInvitation[]
 
+  // Back-relations for the project management models (no columns on organizations).
+  projects      Project[]
+  labels        Label[]
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+  aiGenerations AIGeneration[]
+
   @@map("organizations")
 }

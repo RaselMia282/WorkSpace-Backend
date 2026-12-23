@@ -1,0 +1,21 @@
+// PRD 4.17. Tracks AI requests, outputs, provider, status and errors.
+model AIGeneration {
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @db.Uuid
+  userId         String             @db.Uuid
+  feature        AIFeatureType
+  input          Json
+  output         Json?
+  provider       String
+  model          String?
+  status         AIGenerationStatus @default(PENDING)
+  errorMessage   String?
+  createdAt      DateTime           @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User         @relation("AIGenerationUser", fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("ai_generations")
+}

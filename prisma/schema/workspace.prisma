@@ -11,7 +11,7 @@ model Workspace {
 
     organization Organization @relation(fields: [organizationId], references: [id])
     createdBy    User         @relation(fields: [createdById], references: [id])
-    //   projects     Project[]
+    projects     Project[]
 
     @@unique([organizationId, slug])
     @@unique([id, organizationId])

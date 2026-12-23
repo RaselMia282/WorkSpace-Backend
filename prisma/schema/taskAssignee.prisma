@@ -1,0 +1,17 @@
+// PRD 4.10. Multiple assignees per task.
+model TaskAssignee {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  taskId         String   @db.Uuid
+  userId         String   @db.Uuid
+  assignedById   String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  task       Task @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  user       User @relation("TaskAssigneeUser", fields: [userId], references: [id])
+  assignedBy User @relation("TaskAssigner", fields: [assignedById], references: [id])
+
+  @@unique([taskId, userId])
+  @@index([organizationId, userId])
+  @@map("task_assignees")
+}
