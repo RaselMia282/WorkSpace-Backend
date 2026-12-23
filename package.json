@@ -15,7 +15,8 @@
     "prisma:studio": "prisma studio --config prisma7.config.ts",
     "test:organization": "tsx --test --test-concurrency=1 tests/organization*.test.ts",
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
-    "prisma:deploy": "prisma migrate deploy --config prisma7.config.ts"
+    "prisma:deploy": "prisma migrate deploy --config prisma7.config.ts",
+    "seed": "tsx prisma/seed/demo.ts"
   },
   "keywords": [],
   "author": "",
