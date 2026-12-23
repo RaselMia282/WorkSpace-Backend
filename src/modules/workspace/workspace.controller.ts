@@ -80,6 +80,7 @@ const updateWorkspace = catchAsync(
       organizationId as string,
       workspaceId as string,
       payload.data.body,
+      req.user.id,
     );
 
     sendResponse(res, {
@@ -99,6 +100,7 @@ const deleteWorkspace = catchAsync(
     const result = await workspaceService.deleteWorkspaceIntoDB(
       organizationId as string,
       workspaceId as string,
+      req.user.id,
     );
 
     sendResponse(res, {

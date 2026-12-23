@@ -5,11 +5,13 @@ import { orgRoles } from "./organization.access";
 import { organizationMemberRoutes } from "../organizationMember/organizationMember.routes";
 import { organizationInvitationRoutes } from "../organizationInvitation/organizationInvitation.routes";
 import { organizationController } from "./organization.controller";
+import { activityLogRoutes } from "../activityLog/activityLog.routes";
 
 const router = Router();
 router.use(auth());
 router.use(organizationMemberRoutes);
 router.use(organizationInvitationRoutes);
+router.use(activityLogRoutes);
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get(
