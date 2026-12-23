@@ -4,6 +4,7 @@ import {
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
+  refreshTokenSchema,
   registerSchema,
   resetPasswordSchema,
   verifyEmailSchema,
@@ -11,6 +12,7 @@ import {
 import { authService } from "./auth.service";
 import { sendResponse } from "../../utils/sendResponse";
 import httpStatus from "http-status";
+import { ApiError } from "../../utils/apiError";
 import {
   ACCESS_COOKIE_MAX_AGE,
   cookieOptions,
@@ -21,7 +23,7 @@ const pendingRegisterUser = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = registerSchema.safeParse(req.body);
     if (!payload.success) {
-      throw new Error(payload.error.message);
+      throw payload.error;
     }
 
     const result = await authService.pendingRegisterUserIntoDB(payload.data);
@@ -40,7 +42,7 @@ const verifyEmailAndCreateUser = catchAsync(
     const payload = verifyEmailSchema.safeParse(req.body);
 
     if (!payload.success) {
-      throw new Error(payload.error.message);
+      throw payload.error;
     }
 
     const result = await authService.verifyEmailAndCreateUserIntoDB(
@@ -60,7 +62,7 @@ const loginUser = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = loginSchema.safeParse(req.body);
     if (!payload.success) {
-      throw new Error(payload.error.message);
+      throw payload.error;
     }
     const { accessToken, refreshToken, result } =
       await authService.loginUserIntoDB(payload.data);
@@ -85,7 +87,7 @@ const forgotPassword = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = forgotPasswordSchema.safeParse(req.body);
     if (!payload.success) {
-      throw new Error(payload.error.message);
+      throw payload.error;
     }
 
     const result = await authService.forgotPasswordIntoDB(payload.data);
@@ -104,7 +106,7 @@ const resetPassword = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = resetPasswordSchema.safeParse(req.body);
     if (!payload.success) {
-      throw new Error(payload.error.message);
+      throw payload.error;
     }
     const result = await authService.resetPasswordIntoDB(payload.data);
 
@@ -140,6 +142,38 @@ const getMyProfile = catchAsync(
       success: true,
       statusCode: httpStatus.OK,
       message: "Profile retrieved successfully",
+      data: result,
+    });
+  },
+);
+
+const refreshToken = catchAsync(
+  async (req: Request, res: Response, next: NextFunction) => {
+    const payload = refreshTokenSchema.safeParse({
+      refreshToken: req.cookies?.refreshToken ?? req.body?.refreshToken,
+    });
+    if (!payload.success) {
+      throw new ApiError(
+        401,
+        "INVALID_REFRESH_TOKEN",
+        "A refresh token is required",
+      );
+    }
+    const tokens = await authService.refreshTokenIntoDB(
+      payload.data.refreshToken,
+    );
+    res.cookie("accessToken", tokens.accessToken, {
+      ...cookieOptions,
+      maxAge: ACCESS_COOKIE_MAX_AGE,
+    });
+    res.cookie("refreshToken", tokens.refreshToken, {
+      ...cookieOptions,
+      maxAge: REFRESH_COOKIE_MAX_AGE,
+    });
+    sendResponse(res, {
+      success: true,
+      statusCode: httpStatus.OK,
+      message: "Access token refreshed",
       data: null,
     });
   },
@@ -149,9 +183,17 @@ const googleLogin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const payload = googleLoginSchema.safeParse(req.body);
     if (!payload.success) {
-      throw new Error(payload.error.message);
+      throw payload.error;
     }
     const result = await authService.googleLoginIntoDB(payload.data);
+    res.cookie("accessToken", result.accessToken, {
+      ...cookieOptions,
+      maxAge: ACCESS_COOKIE_MAX_AGE,
+    });
+    res.cookie("refreshToken", result.refreshToken, {
+      ...cookieOptions,
+      maxAge: REFRESH_COOKIE_MAX_AGE,
+    });
     sendResponse(res, {
       success: true,
       statusCode: httpStatus.OK,
@@ -170,4 +212,5 @@ export const authController = {
   logout,
   getMyProfile,
   googleLogin,
+  refreshToken,
 };

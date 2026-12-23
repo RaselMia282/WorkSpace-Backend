@@ -22,16 +22,17 @@ import { jwtUtilis } from "../../utils/jwt";
 import { googleClient } from "../../lib/googleAuth";
 import { AuthProvider } from "../../generated/prisma/enums";
 import { TokenPayload } from "google-auth-library";
+import { ApiError } from "../../utils/apiError";
 
 const pendingRegisterUserIntoDB = async (payload: IRegisterUser) => {
   const { name, email, password, phone } = payload;
 
   const normalizeEmail = email.trim().toLowerCase();
   const isUserExists = await prisma.user.findUnique({
-    where: { email },
+    where: { email: normalizeEmail },
   });
   if (isUserExists) {
-    throw new Error("User already exists");
+    throw new ApiError(409, "USER_EXISTS", "User already exists");
   }
 
   const hashPassword = await bcrypt.hash(
@@ -66,7 +67,11 @@ const pendingRegisterUserIntoDB = async (payload: IRegisterUser) => {
     await sendVerificationEmail(email, name, otp);
   } catch (error) {
     await redisClient.del(redisKey);
-    throw new Error("Verification Failed");
+    throw new ApiError(
+      502,
+      "EMAIL_DELIVERY_FAILED",
+      "Verification email could not be sent",
+    );
   }
   return {
     email: normalizeEmail,
@@ -82,7 +87,11 @@ const verifyEmailAndCreateUserIntoDB = async (payload: IVerifyEmail) => {
   const pendingData = await redisClient.get(redisKey);
 
   if (!pendingData) {
-    throw new Error("Registration expired or not found");
+    throw new ApiError(
+      400,
+      "REGISTRATION_EXPIRED",
+      "Registration expired or not found",
+    );
   }
 
   const pendingRegistration: IPendingRegistration = JSON.parse(
@@ -101,7 +110,7 @@ const verifyEmailAndCreateUserIntoDB = async (payload: IVerifyEmail) => {
     );
 
   if (!isOtpValid) {
-    throw new Error("Invalid OTP");
+    throw new ApiError(400, "INVALID_OTP", "Invalid OTP");
   }
 
   const result = await prisma.user.create({
@@ -127,15 +136,28 @@ const loginUserIntoDB = async (payload: Ilogin) => {
     where: { email: normalizeEmail },
   });
 
-  if (!isUserExists) {
-    throw new Error("Invalid email");
+  const invalidCredentials = new ApiError(
+    401,
+    "INVALID_CREDENTIALS",
+    "Invalid email or password",
+  );
+  if (!isUserExists || isUserExists.deletedAt) {
+    throw invalidCredentials;
   }
 
   if (isUserExists.status === "SUSPENDED") {
-    throw new Error("User is suspended.Please contact support ");
+    throw new ApiError(
+      403,
+      "USER_SUSPENDED",
+      "User is suspended. Please contact support",
+    );
   }
   if (!isUserExists.emailVerifiedAt) {
-    throw new Error("Please verify your email");
+    throw new ApiError(403, "EMAIL_NOT_VERIFIED", "Please verify your email");
+  }
+  // Google-only accounts have no password hash.
+  if (!isUserExists.passwordHash) {
+    throw invalidCredentials;
   }
 
   const isPasswordMatched = await bcrypt.compare(
@@ -143,7 +165,7 @@ const loginUserIntoDB = async (payload: Ilogin) => {
     isUserExists.passwordHash,
   );
   if (!isPasswordMatched) {
-    throw new Error("Invalid email or password");
+    throw invalidCredentials;
   }
   // first time user login welcome message
 
@@ -198,21 +220,29 @@ const forgotPasswordIntoDB = async (payload: IForgotPassword) => {
     },
   });
   if (!isUserExists) {
-    throw new Error("User does not exists");
+    throw new ApiError(404, "USER_NOT_FOUND", "User does not exist");
   }
 
   if (!isUserExists.emailVerifiedAt) {
-    throw new Error("Please verify your email");
+    throw new ApiError(403, "EMAIL_NOT_VERIFIED", "Please verify your email");
   }
   if (isUserExists.status === "SUSPENDED") {
-    throw new Error("User is suspend.Please contact support");
+    throw new ApiError(
+      403,
+      "USER_SUSPENDED",
+      "User is suspended. Please contact support",
+    );
   }
   const isGoogleUser = isUserExists.authAccounts.some((account) => {
     return account.provider === "GOOGLE";
   });
 
   if (isGoogleUser && !isUserExists.passwordHash) {
-    throw new Error("User has account with google");
+    throw new ApiError(
+      400,
+      "GOOGLE_ACCOUNT",
+      "This account signs in with Google",
+    );
   }
 
   const otp = randomInt(100000, 1000000).toString();
@@ -240,17 +270,17 @@ const resetPasswordIntoDB = async (payload: IResetPassword) => {
   const redisKey = `workspace:forgot-password:${normalizeEmail}`;
   const savedOtp = await redisClient.get(redisKey);
   if (!savedOtp) {
-    throw new Error("OTP has expired or is invalid");
+    throw new ApiError(400, "OTP_EXPIRED", "OTP has expired or is invalid");
   }
   if (savedOtp !== otp) {
-    throw new Error("Invalid otp");
+    throw new ApiError(400, "INVALID_OTP", "Invalid OTP");
   }
 
   const isUserExists = await prisma.user.findUnique({
     where: { email: normalizeEmail },
   });
   if (!isUserExists) {
-    throw new Error("User not found");
+    throw new ApiError(404, "USER_NOT_FOUND", "User not found");
   }
   const hashPassword = await bcrypt.hash(
     newPassword,
@@ -263,12 +293,14 @@ const resetPasswordIntoDB = async (payload: IResetPassword) => {
       passwordHash: hashPassword,
     },
   });
-  try {
-    await sendResetPasswordSuccessEmail(isUserExists.name, isUserExists.email);
-  } catch (error) {
-    redisClient.del(redisKey);
-    console.log("Failed to send code");
-  }
+  // The OTP is single use.
+  await redisClient.del(redisKey);
+  sendResetPasswordSuccessEmail(isUserExists.email, isUserExists.name).catch(
+    (error: unknown) => {
+      console.error("Failed to send password reset email:", error);
+    },
+  );
+  return { email: normalizeEmail };
 };
 
 const getMyProfileIntoDB = async (userId: string) => {
@@ -287,7 +319,7 @@ const getMyProfileIntoDB = async (userId: string) => {
     },
   });
   if (!result) {
-    throw new Error("User not found");
+    throw new ApiError(404, "USER_NOT_FOUND", "User not found");
   }
 
   return result;
@@ -308,7 +340,11 @@ const googleLoginIntoDB = async (payload: IGoogleLogin) => {
 
   // validation check
   if (!googleUser || !googleUser.email) {
-    throw new Error("Invalid Google token or email missing");
+    throw new ApiError(
+      401,
+      "INVALID_GOOGLE_TOKEN",
+      "Invalid Google token or email missing",
+    );
   }
 
   const email = googleUser.email;
@@ -329,7 +365,9 @@ const googleLoginIntoDB = async (payload: IGoogleLogin) => {
     (account) => account.provider === AuthProvider.CREDENTIAL,
   );
   if (hasCredential) {
-    throw new Error(
+    throw new ApiError(
+      409,
+      "USER_EXISTS",
       "An account already exists with this email. Please login using your password.",
     );
   }
@@ -365,8 +403,9 @@ const googleLoginIntoDB = async (payload: IGoogleLogin) => {
     });
   }
 
+  // The auth middleware reads `id` from the token payload.
   const jwtPayload = {
-    userId: user.id,
+    id: user.id,
     email: user.email,
   };
 
@@ -397,7 +436,50 @@ const googleLoginIntoDB = async (payload: IGoogleLogin) => {
   };
 };
 
+// Issue a new token pair from a valid refresh token (rotation).
+const refreshTokenIntoDB = async (refreshToken: string) => {
+  const invalid = new ApiError(
+    401,
+    "INVALID_REFRESH_TOKEN",
+    "Refresh token is invalid or expired",
+  );
+  let payload;
+  try {
+    payload = jwtUtilis.verifyToken(
+      refreshToken,
+      config.jwt_refresh_secret as string,
+    );
+  } catch {
+    throw invalid;
+  }
+  if (typeof payload.id !== "string" || typeof payload.email !== "string") {
+    throw invalid;
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: payload.id },
+    select: { id: true, email: true, status: true, deletedAt: true },
+  });
+  if (!user || user.deletedAt || user.email !== payload.email) throw invalid;
+  if (user.status !== "ACTIVE") {
+    throw new ApiError(403, "USER_SUSPENDED", "Your account is suspended");
+  }
+  const jwtPayload = { id: user.id, email: user.email };
+  return {
+    accessToken: jwtUtilis.createToken(
+      jwtPayload,
+      config.jwt_access_secret as string,
+      config.jwt_access_expire_in as string,
+    ),
+    refreshToken: jwtUtilis.createToken(
+      jwtPayload,
+      config.jwt_refresh_secret as string,
+      config.jwt_refresh_expire_in as string,
+    ),
+  };
+};
+
 export const authService = {
+  refreshTokenIntoDB,
   pendingRegisterUserIntoDB,
   verifyEmailAndCreateUserIntoDB,
   loginUserIntoDB,
