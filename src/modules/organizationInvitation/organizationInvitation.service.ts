@@ -9,6 +9,8 @@ import {
 } from "../organization/organization.access";
 import type { IOrganizationList } from "../organization/organization.interface";
 import { sendInvitationEmail } from "./organizationInvitation.email";
+import { recordActivity } from "../activityLog/activityLog.service";
+import { notifyUsers } from "../notification/notification.service";
 import type {
   IAcceptInvitation,
   ISendInvitation,
@@ -172,7 +174,53 @@ const sendInvitation = async (
   });
   await deliverInvitation(result, token);
   const { organization, ...invitation } = result;
+  await afterInvitationSent(userId, invitation, organization.name);
   return invitation;
+};
+
+// Audit the invitation and tell an existing account about it in-app.
+const afterInvitationSent = async (
+  actorId: string,
+  invitation: {
+    id: string;
+    organizationId: string;
+    email: string;
+    role: OrganizationRole;
+  },
+  organizationName: string,
+) => {
+  try {
+    await recordActivity(prisma, {
+      organizationId: invitation.organizationId,
+      actorId,
+      entityType: "ORGANIZATION",
+      entityId: invitation.organizationId,
+      action: "invitation.sent",
+      metadata: {
+        invitationId: invitation.id,
+        email: invitation.email,
+        role: invitation.role,
+      },
+    });
+    const invitee = await prisma.user.findUnique({
+      where: { email: invitation.email, deletedAt: null },
+      select: { id: true },
+    });
+    if (invitee) {
+      await notifyUsers({
+        organizationId: invitation.organizationId,
+        userIds: [invitee.id],
+        actorId,
+        type: "MEMBER_INVITED",
+        title: "Organization invitation",
+        message: `You have been invited to join ${organizationName} as ${invitation.role}. Check your email for the invitation code.`,
+        entityType: "ORGANIZATION",
+        entityId: invitation.organizationId,
+      });
+    }
+  } catch (error) {
+    console.error("Failed to record invitation activity:", error);
+  }
 };
 
 const listInvitations = (

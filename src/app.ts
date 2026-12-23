@@ -9,6 +9,7 @@ import { userRoutes } from "./modules/user/user.routes";
 import { workspaceRoutes } from "./modules/workspace/workspace.routes";
 import { organizationRoutes } from "./modules/organization/organization.routes";
 import { invitationRoutes } from "./modules/organizationInvitation/organizationInvitation.routes";
+import { notificationRoutes } from "./modules/notification/notification.routes";
 import { apiErrorHandler, notFoundHandler } from "./utils/apiError";
 
 const app: Application = express();
@@ -41,6 +42,7 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/organizations", workspaceRoutes);
 app.use("/api/v1/organizations", organizationRoutes);
 app.use("/api/v1/invitations", invitationRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
 
 app.use(notFoundHandler);
 app.use(apiErrorHandler);

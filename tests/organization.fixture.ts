@@ -20,6 +20,9 @@ export async function setupOrganization(t: TestContext) {
   t.after(async () => {
     server.close();
     const where = { createdById: { in: ids } };
+    // Rows from the project management modules reference the organization.
+    await prisma.activityLog.deleteMany({ where: { organization: where } });
+    await prisma.notification.deleteMany({ where: { organization: where } });
     await prisma.organizationInvitation.deleteMany({
       where: { organization: where },
     });
