@@ -5,6 +5,7 @@ import { prisma } from "./lib/prisma";
 import { transporter } from "./lib/nodemailer";
 import { redisClient } from "./lib/redis";
 import { initSocket } from "./lib/socket";
+import { startDeadlineReminderJob } from "./jobs/deadlineReminder.job";
 
 const server = http.createServer(app);
 initSocket(server);
@@ -24,6 +25,7 @@ async function main() {
   server.listen(config.port, () => {
     console.log(`WorkSpace server is running ${config.port}`);
   });
+  startDeadlineReminderJob();
 
   redisClient
     .connect()
