@@ -1,0 +1,5 @@
+WorkSpace sample attachment
+
+Requirements for the login screen:
+- Email and password fields
+- Forgot password link
