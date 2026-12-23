@@ -8,6 +8,7 @@ import { organizationController } from "./organization.controller";
 import { activityLogRoutes } from "../activityLog/activityLog.routes";
 import { projectRoutes } from "../project/project.routes";
 import { projectMemberRoutes } from "../projectMember/projectMember.routes";
+import { milestoneRoutes } from "../milestone/milestone.routes";
 
 const router = Router();
 router.use(auth());
@@ -16,6 +17,7 @@ router.use(organizationInvitationRoutes);
 router.use(activityLogRoutes);
 router.use(projectRoutes);
 router.use(projectMemberRoutes);
+router.use(milestoneRoutes);
 router.post("/", organizationController.createOrganization);
 router.get("/", organizationController.getMyOrganizations);
 router.get(
